@@ -1,0 +1,15 @@
+{
+  "token": "BONK",
+  "payer": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+  "merchant": "8A5vS5K5frm6cSRgh6n5x7XMmWKBhuf24LwgxhjKiFv",
+  "quoteIn": "286679424109",
+  "route": [
+    "Whirlpool",
+    "Whirlpool"
+  ],
+  "txBytes": 994,
+  "maxTxBytes": 1232,
+  "simError": null,
+  "unitsConsumed": 111478,
+  "merchantUsdcAfter": 5.48
+}

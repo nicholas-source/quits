@@ -1,0 +1,49 @@
+# Context
+Verified facts about everything this project depends on. Each entry says how it was
+verified, so no session has to re-derive it or trust training data. Read before
+touching an integration.
+
+## Platforms and environments
+| Name | Kind | ID | Endpoint (env var) | Explorer | Verified |
+|---|---|---|---|---|---|
+| Solana mainnet-beta | chain | mainnet | `SOLANA_RPC_URL` (public `https://api.mainnet-beta.solana.com` is rate-limited: 429 on `getTokenLargestAccounts`) | https://solscan.io | 2026-12-08, simulateTransaction |
+| Vercel | cloud | account `nicholas-source` | — | — | `vercel whoami` 2026-12-08 |
+| GitHub | repo + CI | account `nicholas-source` (scopes repo, workflow) | — | — | `gh auth status` 2026-12-08 |
+
+## SDKs and APIs
+| Package / API | Pinned version | Calls we use | Verified in |
+|---|---|---|---|
+| Jupiter Swap API (keyless) | `https://lite-api.jup.ag/swap/v1` | `GET /quote?inputMint&outputMint&amount&swapMode=ExactOut&slippageBps` · `POST /swap-instructions {quoteResponse, userPublicKey, destinationTokenAccount, wrapAndUnwrapSol, dynamicComputeUnitLimit}` returns computeBudgetInstructions, setupInstructions, swapInstruction, cleanupInstruction, addressLookupTableAddresses, simulationError | E-001; rate-limit headers `x-ratelimit-remaining`, CORS `*` |
+| Coingecko `/simple/price` | v3 | `ids=solana,usd-coin,bonk&vs_currencies=ngn,php,usd` works keyless (SOL = ₦80,700 on 2026-12-08) | curl 2026-12-08 |
+| Coingecko onchain token price, pools | v3 | `/onchain/simple/networks/solana/token_price/{addresses}`: **401 without a key** ("Requests without API key are not allowed") | curl 2026-12-08 |
+| `@solana/web3.js` (server) | 1.99.0 | `TransactionMessage.compileToV0Message(alts)`, `simulateTransaction(vtx, {sigVerify:false, replaceRecentBlockhash:true, accounts})` | E-001 |
+| `@solana/spl-token` (server) | 0.4.x | `getAssociatedTokenAddressSync`, `createAssociatedTokenAccountIdempotentInstruction` | E-001 |
+| Solana Mobile template | `solana-mobile@0.6.0`, `expo-kit-minimal` | template gate: tsc clean, lint clean, 56/56 tests | 2026-12-08 |
+
+## Mints and programs (mainnet)
+| Name | Address | Source | Verified how |
+|---|---|---|---|
+| USDC | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` | Circle | Jupiter quote + E-001; freeze authority `7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar` |
+| wSOL | `So11111111111111111111111111111111111111112` | native | E-001 |
+| BONK | `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` | | E-001 |
+| WIF | `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm` | | E-001 |
+| JUP | `JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN` | | E-001 |
+| SKR | `SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3` | | Jupiter ExactOut quote 2026-12-08 |
+| POPCAT | `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | | Jupiter ExactOut quote 2026-12-08 |
+| Jupiter v6 program | `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` | swap-instructions response | E-001 |
+| SPL Memo | `Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH` | `@solana/spl-memo` MEMO_PROGRAM_ID | on-chain: executable, BPF upgradeable loader |
+
+## Traps
+- **The SPL Memo program requires every account passed to it to be a signer.** Putting the Solana Pay reference key on the memo fails with `MissingRequiredSignature`. Attach the reference as an extra read-only key on the ATA-create instruction instead (source: E-001 run, 2026-12-08).
+- **USDC accounts can be frozen by Circle.** A payer whose USDC account is frozen makes the swap fail with token error `0x11` (AccountFrozen), even when the output goes to someone else's account. Show it as a refusal, never a crash (seen with payer `5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9`, 2026-12-08).
+- **Transaction size margin is thin on 3-hop routes:** WIF 3-hop was 1,036 of 1,232 bytes. Cap the route with the quote's `maxAccounts` parameter.
+- **The memo program ID in training data is wrong.** Use the one above.
+- **Public RPC `getTokenLargestAccounts` is rate-limited and publicnode blocks it.** Don't depend on it.
+- **This network drops long downloads** (npm `ERR_SSL_BAD_DECRYPT`, curl exit 56). Install over the VPN (2026-12-08).
+
+## Environment
+| Var | Purpose | Where to get it |
+|---|---|---|
+| `COINGECKO_API_KEY` | server-side Coingecko calls (Analyst plan) | https://tally.so/r/4arjxO → emailed key |
+| `SOLANA_RPC_URL` | server-side mainnet RPC | Helius or another provider (free tier) |
+| `ELEVENLABS_API_KEY` | video voiceover (local only) | the user |

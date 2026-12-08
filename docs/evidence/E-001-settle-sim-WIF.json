@@ -1,0 +1,15 @@
+{
+  "token": "WIF",
+  "payer": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+  "merchant": "J8sVi2aXaKCZG5JrHYrzWguW6vBMoJ1DDwBYAFC75mL5",
+  "quoteIn": "45112978",
+  "route": [
+    "Whirlpool",
+    "PancakeSwap"
+  ],
+  "txBytes": 905,
+  "maxTxBytes": 1232,
+  "simError": null,
+  "unitsConsumed": 136979,
+  "merchantUsdcAfter": 5.48
+}
