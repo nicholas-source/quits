@@ -39,6 +39,8 @@ touching an integration.
 - **Transaction size margin is thin on 3-hop routes:** WIF 3-hop was 1,036 of 1,232 bytes. Cap the route with the quote's `maxAccounts` parameter.
 - **The memo program ID in training data is wrong.** Use the one above.
 - **Public RPC `getTokenLargestAccounts` is rate-limited and publicnode blocks it.** Don't depend on it.
+- **Mainnet now carries version 1 transactions.** `getTransaction` with `maxSupportedTransactionVersion: 0` throws on them (`-32015`). Quits' own payments are v0, so the status check reads them fine; a scan over other programs' history must catch and skip (2026-12-08).
+- **The status check reads a sale back from the transaction itself:** the shop's USDC rise from the pre/post token balances, what the customer paid from their own balance drop (for SOL: the lamport drop less the fee and, when the payment opened the shop's account, its 2,039,280-lamport rent), and Coingecko's verdict from the memo (`Quits <naira>NGN <ref8> fair <bps>bps`, or `usdc`). The token reading matched real Jupiter swaps on mainnet; the SOL case is unit-tested only (2026-12-08).
 - **This network drops long downloads** (npm `ERR_SSL_BAD_DECRYPT`, curl exit 56). Install over the VPN (2026-12-08).
 
 ## Environment

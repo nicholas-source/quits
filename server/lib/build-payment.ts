@@ -160,11 +160,14 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
   // The ATA-create carries the reference, so the shop finds this payment by it.
   const createAta = createAssociatedTokenAccountIdempotentInstruction(payer, merchantAta, merchant, usdcMint)
   createAta.keys.push({ pubkey: reference, isSigner: false, isWritable: false })
-  const memo = new TransactionInstruction({
-    programId: new PublicKey(MEMO),
-    keys: [{ pubkey: payer, isSigner: true, isWritable: false }],
-    data: Buffer.from(`Quits ${charge.naira}NGN ${charge.reference.slice(0, 8)}`),
-  })
+  // The memo records Coingecko's verdict on chain, so the receipt's market check can be read back
+  // from the transaction itself: "usdc" for a direct payment, "fair <bps>bps" for a swap.
+  const memoFor = (note: string) =>
+    new TransactionInstruction({
+      programId: new PublicKey(MEMO),
+      keys: [{ pubkey: payer, isSigner: true, isWritable: false }],
+      data: Buffer.from(`Quits ${charge.naira}NGN ${charge.reference.slice(0, 8)} ${note}`),
+    })
 
   let instructions: TransactionInstruction[]
   let tables: AddressLookupTableAccount[] = []
@@ -197,7 +200,7 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
         charge.usdcMicro,
         6,
       ),
-      memo,
+      memoFor('usdc'),
     ]
   } else {
     let held: Holding | null = null
@@ -279,7 +282,7 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
         ...jix.setupInstructions.map(toIx),
         toIx(jix.swapInstruction),
         ...(jix.cleanupInstruction ? [toIx(jix.cleanupInstruction)] : []),
-        memo,
+        memoFor(`fair ${premiumBps}bps`),
       ]
       let alts: AddressLookupTableAccount[]
       try {

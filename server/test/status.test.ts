@@ -1,6 +1,6 @@
 import { Keypair } from '@solana/web3.js'
 import { describe, expect, it } from 'vitest'
-import { ownerTotal } from '../lib/chain.js'
+import { memoPremium, ownerTotal, type SaleMeta, spentBy } from '../lib/chain.js'
 import type { Charge } from '../lib/charge.js'
 import { chargeStatus, type RefSignature, type StatusDeps, type UsdcDelta } from '../lib/status.js'
 
@@ -42,6 +42,19 @@ describe('chargeStatus', () => {
       usdcMicro: '5489623',
       payer,
       confirmedAt: '2026-12-08T20:06:30.000Z',
+      paid: null,
+      premiumBps: null,
+    })
+  })
+
+  it('names what the customer paid with and the market check from the memo', async () => {
+    const WIF = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm'
+    const d = { ...paid(5_489_623n), paid: { mint: WIF, amount: 45_020_311n, decimals: 6 }, premiumBps: 31 }
+    const r = await chargeStatus(charge, deps([ok('A')], { A: d }))
+    expect(r).toMatchObject({
+      state: 'confirmed',
+      paid: { mint: WIF, symbol: 'WIF', amount: '45020311', decimals: 6 },
+      premiumBps: 31,
     })
   })
 
@@ -84,5 +97,58 @@ describe('ownerTotal', () => {
     ]
     expect(ownerTotal(list, shop, USDC)).toBe(5_489_623n)
     expect(ownerTotal(undefined, shop, USDC)).toBe(0n)
+  })
+})
+
+describe('spentBy', () => {
+  const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+  const WIF = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm'
+  const shop = key()
+  const bal = (mint: string, owner: string, amount: string, decimals = 6) => ({
+    mint,
+    owner,
+    uiTokenAmount: { amount, decimals },
+  })
+  const base: SaleMeta = {
+    err: null,
+    fee: 5_000,
+    preBalances: [1_000_000_000],
+    postBalances: [1_000_000_000],
+  }
+
+  it('reads a token payment as the drop in that token', () => {
+    const meta: SaleMeta = {
+      ...base,
+      preTokenBalances: [bal(WIF, payer, '100000000'), bal(USDC, shop, '0')],
+      postTokenBalances: [bal(WIF, payer, '54979689'), bal(USDC, shop, '5489623')],
+    }
+    expect(spentBy(meta, payer, shop)).toEqual({ mint: WIF, amount: 45_020_311n, decimals: 6 })
+  })
+
+  it('reads a SOL payment less the fee, and less the rent when it opened the shop account', () => {
+    const swap = 40_000_000n
+    const kept = {
+      ...base,
+      preTokenBalances: [bal(USDC, shop, '0')],
+      postTokenBalances: [bal(USDC, shop, '5489623')],
+    }
+    expect(spentBy({ ...kept, postBalances: [1_000_000_000 - 5_000 - Number(swap)] }, payer, shop)).toEqual({
+      mint: 'So11111111111111111111111111111111111111112',
+      amount: swap,
+      decimals: 9,
+    })
+    const opened = { ...base, preTokenBalances: [], postTokenBalances: [bal(USDC, shop, '5489623')] }
+    expect(
+      spentBy({ ...opened, postBalances: [1_000_000_000 - 5_000 - 2_039_280 - Number(swap)] }, payer, shop),
+    ).toMatchObject({ amount: swap })
+  })
+})
+
+describe('memoPremium', () => {
+  it('reads the verdict the payment memo recorded', () => {
+    expect(memoPremium(['Program log: Memo (len 34): "Quits 7500NGN GWRX7phL fair 31bps"'])).toBe(31)
+    expect(memoPremium(['Program log: Memo (len 35): "Quits 7500NGN GWRX7phL fair -12bps"'])).toBe(-12)
+    expect(memoPremium(['Program log: Memo (len 27): "Quits 7500NGN GWRX7phL usdc"'])).toBeNull()
+    expect(memoPremium(null)).toBeNull()
   })
 })

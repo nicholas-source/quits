@@ -2,12 +2,24 @@
 // transaction carrying the charge's reference raised the shop's USDC balance by the full price,
 // read back from that transaction's own balance changes.
 
+import { symbolOf } from './build-payment.js'
 import type { Charge } from './charge.js'
 
 export type RefSignature = { signature: string; err: unknown | null; blockTime: number | null }
 
+/** What left the customer's wallet, in that token's base units. */
+export type Paid = { mint: string; amount: bigint; decimals: number }
+
 /** The shop's USDC balance change in one transaction, or null when the transaction can't be read yet. */
-export type UsdcDelta = { delta: bigint; payer: string; blockTime: number | null; err: unknown | null }
+export type UsdcDelta = {
+  delta: bigint
+  payer: string
+  blockTime: number | null
+  err: unknown | null
+  paid?: Paid | null
+  /** The route's premium over the Coingecko market price, from the payment's memo. */
+  premiumBps?: number | null
+}
 
 export type StatusDeps = {
   /** Confirmed transactions that include the reference key, newest first. */
@@ -19,7 +31,15 @@ export type StatusDeps = {
 export type Status =
   | { state: 'waiting'; expiresAt: string; lastFailure?: { signature: string; reason: string } }
   | { state: 'expired'; expiresAt: string; lastFailure?: { signature: string; reason: string } }
-  | { state: 'confirmed'; signature: string; usdcMicro: string; payer: string; confirmedAt: string | null }
+  | {
+      state: 'confirmed'
+      signature: string
+      usdcMicro: string
+      payer: string
+      confirmedAt: string | null
+      paid: { mint: string; symbol: string; amount: string; decimals: number } | null
+      premiumBps: number | null
+    }
   | { state: 'short'; signature: string; usdcMicro: string; expectedMicro: string }
 
 function iso(seconds: number | null): string | null {
@@ -41,6 +61,15 @@ export async function chargeStatus(charge: Charge, deps: StatusDeps): Promise<St
         usdcMicro: d.delta.toString(),
         payer: d.payer,
         confirmedAt: iso(d.blockTime ?? s.blockTime),
+        paid: d.paid
+          ? {
+              mint: d.paid.mint,
+              symbol: symbolOf(d.paid.mint),
+              amount: d.paid.amount.toString(),
+              decimals: d.paid.decimals,
+            }
+          : null,
+        premiumBps: d.premiumBps ?? null,
       }
     }
     return {

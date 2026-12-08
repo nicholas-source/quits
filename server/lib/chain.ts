@@ -5,7 +5,7 @@ import {
   type VersionedTransaction,
 } from '@solana/web3.js'
 import type { Chain, Holding } from './build-payment.js'
-import type { StatusDeps } from './status.js'
+import type { Paid, StatusDeps } from './status.js'
 
 const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com'
 const TIMEOUT_MS = 8000
@@ -79,8 +79,14 @@ export function mainnetChain(env = process.env): Chain {
 }
 
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+const WSOL_MINT = 'So11111111111111111111111111111111111111112'
+/** Rent for a new token account (165 bytes), in lamports. */
+const ATA_RENT = 2_039_280n
 
-type Balances = { mint: string; owner?: string; uiTokenAmount: { amount: string } }[] | null | undefined
+type Balances =
+  | { mint: string; owner?: string; uiTokenAmount: { amount: string; decimals?: number } }[]
+  | null
+  | undefined
 
 /** Sum of an owner's balances of a mint in one pre/post token balance list. */
 export function ownerTotal(list: Balances, owner: string, mint: string): bigint {
@@ -88,6 +94,59 @@ export function ownerTotal(list: Balances, owner: string, mint: string): bigint 
   for (const b of list ?? [])
     if (b.owner === owner && b.mint === mint) total += BigInt(b.uiTokenAmount.amount)
   return total
+}
+
+/** The parts of a confirmed transaction's meta the status check reads. */
+export type SaleMeta = {
+  err: unknown | null
+  fee: number
+  preBalances: number[]
+  postBalances: number[]
+  preTokenBalances?: Balances
+  postTokenBalances?: Balances
+  logMessages?: string[] | null
+}
+
+/**
+ * What left the customer's wallet in a payment. A token payment is the drop in that token. A SOL
+ * payment is the drop in lamports, less the network fee and, when this payment opened the shop's
+ * USDC account, that account's rent, so the figure is what the swap itself took.
+ */
+export function spentBy(meta: SaleMeta, payer: string, merchant: string): Paid | null {
+  const mints = new Set(
+    [...(meta.preTokenBalances ?? []), ...(meta.postTokenBalances ?? [])]
+      .filter((b) => b.owner === payer)
+      .map((b) => b.mint),
+  )
+  let best: Paid | null = null
+  for (const mint of mints) {
+    const drop =
+      ownerTotal(meta.preTokenBalances, payer, mint) - ownerTotal(meta.postTokenBalances, payer, mint)
+    if (drop <= 0n || (best && best.amount >= drop)) continue
+    const entry = [...(meta.preTokenBalances ?? []), ...(meta.postTokenBalances ?? [])].find(
+      (b) => b.owner === payer && b.mint === mint,
+    )
+    best = { mint, amount: drop, decimals: entry?.uiTokenAmount.decimals ?? 0 }
+  }
+  if (best) return best
+  const opened = !(meta.preTokenBalances ?? []).some((b) => b.owner === merchant && b.mint === USDC_MINT)
+  const pre = meta.preBalances[0]
+  const post = meta.postBalances[0]
+  if (pre === undefined || post === undefined) return null
+  const lamports = BigInt(pre) - BigInt(post) - BigInt(meta.fee) - (opened ? ATA_RENT : 0n)
+  return lamports > 0n ? { mint: WSOL_MINT, amount: lamports, decimals: 9 } : null
+}
+
+/**
+ * Coingecko's verdict, as the payment's memo recorded it: the route's premium over the market in
+ * basis points, or null for a direct USDC payment or a transaction without a Quits memo.
+ */
+export function memoPremium(logs: string[] | null | undefined): number | null {
+  for (const line of logs ?? []) {
+    const m = /Memo \(len \d+\): "Quits \d+NGN \S+ fair (-?\d+)bps"/.exec(line)
+    if (m) return Number(m[1])
+  }
+  return null
 }
 
 /** Mainnet reads for the status check, at `confirmed` commitment. */
@@ -107,14 +166,17 @@ export function statusChain(env = process.env): Pick<StatusDeps, 'signatures' | 
         'transaction',
       )
       if (!tx?.meta) return null
-      const delta =
-        ownerTotal(tx.meta.postTokenBalances, owner, USDC_MINT) -
-        ownerTotal(tx.meta.preTokenBalances, owner, USDC_MINT)
+      const meta = tx.meta as SaleMeta
+      const payer = tx.transaction.message.staticAccountKeys[0]?.toBase58() ?? ''
       return {
-        delta,
-        payer: tx.transaction.message.staticAccountKeys[0]?.toBase58() ?? '',
+        delta:
+          ownerTotal(meta.postTokenBalances, owner, USDC_MINT) -
+          ownerTotal(meta.preTokenBalances, owner, USDC_MINT),
+        payer,
         blockTime: tx.blockTime ?? null,
-        err: tx.meta.err,
+        err: meta.err,
+        paid: spentBy(meta, payer, owner),
+        premiumBps: memoPremium(meta.logMessages),
       }
     },
   }
