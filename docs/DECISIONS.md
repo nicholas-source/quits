@@ -45,3 +45,9 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Alternatives:** The cheapest fair token across everything held (D-006's wording). It needs a Coingecko price per held token, and keyless Coingecko allows one address per call and returned 429 on the fourth call in a minute.
 **Consequences:** Partly supersedes D-006's "cheapest fair token". Revisit once the Analyst key is in Vercel: then the server can price every held token and pick the cheapest.
 **Evidence:** keyless token_price limit and the 429, curl 2026-12-08; E-002.
+
+## D-009 · The app's default network is mainnet · 2026-12-08 · accepted
+**Decision:** The app's network list starts with Solana mainnet (`api.mainnet-beta.solana.com`), then devnet, localnet and testnet. The till, the checkout and the status read-back all act on mainnet.
+**Alternatives:** Keep the template's devnet default. Every payment the server builds is a mainnet transaction (Jupiter routes and mainnet USDC exist only there), so a wallet left on devnet would be asked to sign for the wrong cluster.
+**Consequences:** The e2e cluster step now switches back to mainnet instead of devnet. Balance reads in CI use the public mainnet RPC, which is rate-limited; if that flakes, give CI its own RPC through an env var, never a bundled key.
+**Evidence:** app gate 2026-12-08 (vitest 91/91, lint and tsc clean), commit d8728e6.
