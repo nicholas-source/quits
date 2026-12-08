@@ -22,10 +22,32 @@ import type { TokenInfo } from './market.js'
 export const MAX_CHECKED = 6
 /** At most this many lines are shown; the smallest refused holdings drop off. */
 export const MAX_LINES = 12
+/**
+ * The whole ledger answers within this, so the checkout (which waits 20 s) never times out on a
+ * wallet with many tokens. A route still being checked at the deadline is listed as not checked,
+ * and is checked in full by /pay if the customer chooses it.
+ */
+export const BUDGET_MS = 10_000
 
 export type LedgerDeps = Deps & {
   prices(mints: string[]): Promise<Map<string, MarketPrice | null>>
   info(mints: string[]): Promise<Map<string, TokenInfo>>
+  budgetMs?: number
+}
+
+const LATE = Symbol('late')
+type Late = typeof LATE
+
+/** One deadline for the whole request: every step waits only for the time that is left. */
+function deadline(ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<Late>((resolve) => {
+    timer = setTimeout(() => resolve(LATE), ms)
+  })
+  return {
+    within: <T>(p: Promise<T>): Promise<T | Late> => Promise.race([p, late]),
+    clear: () => clearTimeout(timer),
+  }
 }
 
 export type Verdict =
@@ -82,15 +104,34 @@ function nairaValue(amount: bigint, decimals: number, usd: number, nairaPerUsd: 
 }
 
 export async function ledger(charge: Charge, account: string, d: LedgerDeps): Promise<Ledger> {
+  const clock = deadline(d.budgetMs ?? BUDGET_MS)
+  try {
+    return await build(charge, account, d, clock.within)
+  } finally {
+    clock.clear()
+  }
+}
+
+async function build(
+  charge: Charge,
+  account: string,
+  d: LedgerDeps,
+  within: <T>(p: Promise<T>) => Promise<T | Late>,
+): Promise<Ledger> {
   const chain = sharedReads(d.chain)
   const deps: Deps = { ...d, chain }
 
   let lamports: bigint
   let tokens: Awaited<ReturnType<Chain['holdings']>>
   try {
-    if (await chain.referenceUsed(charge.reference))
-      return { ok: false, error: 'already_paid', message: 'This sale has already been paid.' }
-    ;[lamports, tokens] = await Promise.all([chain.lamports(account), chain.holdings(account)])
+    // The paid check and the wallet reads don't depend on each other, so they run together.
+    const read = await within(
+      Promise.all([chain.referenceUsed(charge.reference), chain.lamports(account), chain.holdings(account)]),
+    )
+    if (read === LATE)
+      return { ok: false, error: 'rpc_unavailable', message: 'Reading your wallet took too long. Try again.' }
+    if (read[0]) return { ok: false, error: 'already_paid', message: 'This sale has already been paid.' }
+    ;[, lamports, tokens] = read
   } catch (e) {
     return { ok: false, error: 'rpc_unavailable', message: `Could not read your wallet: ${String(e)}` }
   }
@@ -100,9 +141,18 @@ export async function ledger(charge: Charge, account: string, d: LedgerDeps): Pr
   if (lamports > 0n) held.push({ mint: WSOL, account, amount: lamports, decimals: 9, frozen: false })
   if (held.length === 0) return { ok: true, lines: [] }
 
+  // Names are nice to have; a Coingecko hiccup or a late answer only costs the logos.
+  const infoRead = within(d.info(held.map((h) => h.mint))).catch((): Late => LATE)
   let prices: Map<string, MarketPrice | null>
   try {
-    prices = await d.prices([...held.map((h) => h.mint), USDC])
+    const p = await within(d.prices([...held.map((h) => h.mint), USDC]))
+    if (p === LATE)
+      return {
+        ok: false,
+        error: 'coingecko_unavailable',
+        message: 'Coingecko took too long to answer, so no token can be checked. Try again.',
+      }
+    prices = p
   } catch (e) {
     return {
       ok: false,
@@ -110,8 +160,8 @@ export async function ledger(charge: Charge, account: string, d: LedgerDeps): Pr
       message: `Coingecko did not answer, so no token can be checked: ${String(e)}`,
     }
   }
-  // Names are nice to have; a Coingecko hiccup here only costs the logos.
-  const info = await d.info(held.map((h) => h.mint)).catch(() => new Map<string, TokenInfo>())
+  const named = await infoRead
+  const info = named === LATE ? new Map<string, TokenInfo>() : named
 
   const usdcUsd = prices.get(USDC)?.usd ?? 1
   const nairaPerUsd = Number(charge.naira) / ((Number(charge.usdcMicro) / 1e6) * usdcUsd)
@@ -187,9 +237,21 @@ export async function ledger(charge: Charge, account: string, d: LedgerDeps): Pr
     )
   }
 
-  const results = await Promise.all(checked.map((r) => payWith(charge, account, r.h.mint, deps, r.symbol)))
+  const results = await Promise.all(
+    checked.map((r) => within(payWith(charge, account, r.h.mint, deps, r.symbol))),
+  )
   for (const [i, res] of results.entries()) {
     const r = checked[i] as Row
+    if (res === LATE) {
+      out.push(
+        line(r, {
+          ok: false,
+          reason: 'not_checked',
+          message: 'Not checked in time. Choose it to check its route.',
+        }),
+      )
+      continue
+    }
     if (!res.ok && res.error === 'already_paid')
       return { ok: false, error: 'already_paid', message: res.message }
     out.push(

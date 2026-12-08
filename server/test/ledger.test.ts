@@ -195,4 +195,57 @@ describe('ledger', () => {
       r.lines.filter((l) => !l.verdict.ok && l.verdict.reason === 'not_checked').map((l) => l.mint),
     ).toEqual([mints[0]])
   })
+
+  describe('time budget', () => {
+    const never = () => new Promise<never>(() => {})
+    const timed = async (f: () => Promise<unknown>) => {
+      const t = Date.now()
+      const r = await f()
+      return { r, ms: Date.now() - t }
+    }
+
+    it('answers on time, marking a route still being checked as not checked', async () => {
+      const deps = make([hold(WIF, 100_000_000n), hold(USDC, 10_000_000n)], { lamports: SOL })
+      const fast = deps.quote
+      deps.quote = vi.fn((mint: string, out: string, amount: bigint, max: number) =>
+        mint === WIF ? never() : fast(mint, out, amount, max),
+      )
+      const { r, ms } = await timed(() => ledger(charge, customer, { ...deps, budgetMs: 100 }))
+      expect(ms).toBeLessThan(400)
+      if (!(r as { ok: boolean }).ok) throw new Error('ledger failed')
+      const lines = (
+        r as {
+          ok: true
+          lines: { symbol: string; verdict: { ok: boolean; reason?: string; message: string } }[]
+        }
+      ).lines
+      expect(lines.map((l) => [l.symbol, l.verdict.ok])).toEqual([
+        ['USDC', true],
+        ['SOL', true],
+        ['WIF', false],
+      ])
+      expect(lines[2]?.verdict).toMatchObject({ reason: 'not_checked' })
+      expect(lines[2]?.verdict.message).toBe('Not checked in time. Choose it to check its route.')
+    })
+
+    it('gives up on a wallet read or a price that takes too long, rather than hang', async () => {
+      const slowWallet = make([hold(WIF, 100_000_000n)], { chain: { holdings: never } })
+      const a = await timed(() => ledger(charge, customer, { ...slowWallet, budgetMs: 100 }))
+      expect(a.ms).toBeLessThan(400)
+      expect(a.r).toMatchObject({ ok: false, error: 'rpc_unavailable' })
+      expect((a.r as { message: string }).message).toContain('took too long')
+
+      const slowPrices = make([hold(WIF, 100_000_000n)], { lamports: SOL, prices: never })
+      const b = await timed(() => ledger(charge, customer, { ...slowPrices, budgetMs: 100 }))
+      expect(b.ms).toBeLessThan(400)
+      expect(b.r).toMatchObject({ ok: false, error: 'coingecko_unavailable' })
+    })
+
+    it('still answers when token names are late, without the logos', async () => {
+      const deps = make([hold(WIF, 100_000_000n)], { lamports: SOL })
+      const r = await ledger(charge, customer, { ...deps, info: never, budgetMs: 100 })
+      if (!r.ok) throw new Error(r.message)
+      expect(r.lines.find((l) => l.mint === WIF)).toMatchObject({ symbol: 'WIF', image: null })
+    })
+  })
 })
