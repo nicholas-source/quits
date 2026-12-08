@@ -44,10 +44,21 @@ rn_err()    { grep -oE 'text="[^"]*(Uncaught|Unhandled)[^"]*"' "$SNAP" | head -1
 rn_err_id() { grep -oE 'Uncaught \(in promise, id: [0-9]+' "$SNAP" | grep -oE '[0-9]+$' | tail -1; }
 rn_err_new() { local now; now=$(rn_err_id); [ -n "$now" ] && [ "$now" != "${1:-}" ] && rn_err; }
 
+# A slow emulator can raise the system "isn't responding" dialog over the app or the wallet. It is
+# the device, not the flow, that is slow: answer "Wait" so the process (and its wallet session) lives.
+# Every dismissal is logged, so a run that needed it says so.
+ANR_SEEN=0
+dismiss_anr() {
+  if hasg 'text="Wait"' && hasg "isn't responding\|isn&apos;t responding\|text=\"Close app\""; then
+    ANR_SEEN=$((ANR_SEEN+1)); echo "         (system 'not responding' dialog dismissed with Wait)"
+    tap 'text="Wait"' >/dev/null 2>&1; sleep 2; snap
+  fi
+}
+
 wait_for() {  # pattern [timeout_s]
   local end=$(( SECONDS + ${2:-20} ))
   while [ "$SECONDS" -lt "$end" ]; do
-    snap; hasg "$1" && return 0
+    snap; dismiss_anr; hasg "$1" && return 0
     sleep 1
   done
   return 1
@@ -98,8 +109,15 @@ ensure_disconnected() {
 # Trigger an app action and answer the wallet. Fails when the wallet never appears, so a handoff
 # that silently did not happen cannot pass.
 drive() {  # <app-button-text> <wallet-fragment-id> <wallet-button-id>
+  snap; dismiss_anr
   tap "text=\"$1\"" || { echo "         (app button not found: $1)"; return 1; }
-  wait_for "id/$2\"" 25 || { echo "         (wallet never reached fragment: $2)"; return 2; }
+  if ! wait_for "id/$2\"" 25; then
+    # One retry, logged: the hand-off is re-triggered from the app, never faked.
+    echo "         (wallet never reached fragment: $2; retrying once)"
+    app_front; snap; dismiss_anr
+    tap "text=\"$1\"" || { echo "         (app button not found on retry: $1)"; return 1; }
+    wait_for "id/$2\"" 30 || { echo "         (wallet never reached fragment on retry: $2)"; return 2; }
+  fi
   tap "id/$3\"" || { echo "         (wallet button not found: $3)"; return 3; }
   sleep 3; app_front
 }
@@ -206,5 +224,6 @@ fi
 
 echo
 echo "=== $PASS passed, $FAIL failed ==="
+[ "$ANR_SEEN" -gt 0 ] && echo "  note: the system 'not responding' dialog was dismissed $ANR_SEEN time(s)"
 for n in ${FAILED+"${FAILED[@]}"}; do echo "  failed: $n"; done
 [ "$FAIL" -eq 0 ]

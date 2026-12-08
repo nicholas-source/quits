@@ -17,22 +17,37 @@ APP=$(node -p "require('./app/app.json').expo.android.package")
 export APP
 echo "app package: $APP"
 
+# Let the freshly booted system go quiet before timing anything: first-boot dexopt and package
+# scans otherwise land in the middle of the first wallet hand-off.
+$ADB shell cmd package bg-dexopt-job >/dev/null 2>&1 || true
+sleep 20
+
 $ADB logcat -c
-# screenrecord stops at 180 s; the flows finish well inside that.
-$ADB shell screenrecord --bit-rate 6000000 --time-limit 180 /sdcard/e2e.mp4 &
+# screenrecord stops at 180 s per file, so record back-to-back segments until told to stop.
+(
+  i=0
+  while [ ! -f "$OUT/.stop-rec" ]; do
+    i=$((i+1))
+    $ADB shell screenrecord --bit-rate 6000000 --time-limit 170 "/sdcard/e2e-$(printf %02d $i).mp4"
+  done
+) &
 REC=$!
 
 $ADB shell am start -n "$APP/.MainActivity"
-sleep 8
+sleep 10
 $ADB exec-out screencap -p > "$OUT/01-launch.png"
 
 bash app/e2e/fakewallet.sh 2>&1 | tee "$OUT/e2e.log"
 STATUS=${PIPESTATUS[0]}
 
 $ADB exec-out screencap -p > "$OUT/99-end.png"
-kill -INT "$REC" 2>/dev/null
-sleep 4
-$ADB pull /sdcard/e2e.mp4 "$OUT/e2e.mp4" || true
+touch "$OUT/.stop-rec"
+$ADB shell pkill -INT screenrecord >/dev/null 2>&1 || true
+wait "$REC" 2>/dev/null
+rm -f "$OUT/.stop-rec"
+for f in $($ADB shell ls /sdcard/ | tr -d '\r' | grep -E '^e2e-[0-9]+\.mp4$'); do
+  $ADB pull "/sdcard/$f" "$OUT/$f" || true
+done
 $ADB logcat -d > "$OUT/logcat.txt" || true
 
 exit "$STATUS"
