@@ -5,7 +5,7 @@ import { type Chain, type Holding, USDC, WSOL } from '../lib/build-payment.js'
 import type { Charge } from '../lib/charge.js'
 import type { MarketPrice } from '../lib/fairness.js'
 import type { JupInstructions, JupQuote } from '../lib/jupiter.js'
-import { type LedgerDeps, ledger, MAX_CHECKED } from '../lib/ledger.js'
+import { type LedgerDeps, ledger, MAX_CHECKED, MAX_PRICED } from '../lib/ledger.js'
 
 const NOW = 1_796_760_400_000
 const WIF = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm'
@@ -194,6 +194,24 @@ describe('ledger', () => {
     expect(
       r.lines.filter((l) => !l.verdict.ok && l.verdict.reason === 'not_checked').map((l) => l.mint),
     ).toEqual([mints[0]])
+  })
+
+  it('prices at most MAX_PRICED holdings, the well-known ones first', async () => {
+    const many = Array.from({ length: MAX_PRICED + 40 }, () => hold(key(), 1_000_000n))
+    const deps = make([...many, hold(WIF, 100_000_000n)], { lamports: SOL })
+    const asked: string[][] = []
+    const prices = deps.prices
+    deps.prices = async (ms) => {
+      asked.push(ms)
+      return prices(ms)
+    }
+    const r = await ledger(charge, customer, deps)
+    if (!r.ok) throw new Error(r.message)
+    expect(asked).toHaveLength(1)
+    const sent = asked[0] as string[]
+    expect(sent.filter((m) => m !== USDC)).toHaveLength(MAX_PRICED)
+    expect(sent).toEqual(expect.arrayContaining([WSOL, WIF]))
+    expect(r.lines.find((l) => l.mint === WIF)?.verdict.ok).toBe(true)
   })
 
   describe('time budget', () => {

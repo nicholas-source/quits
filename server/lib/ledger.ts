@@ -20,6 +20,11 @@ import type { TokenInfo } from './market.js'
 
 /** How many holdings get the full check (a Jupiter route and a simulation each). */
 export const MAX_CHECKED = 6
+/**
+ * At most this many holdings are priced (two Coingecko calls each for prices and names, sent at
+ * once). A wallet holding hundreds of tokens otherwise spends the whole budget on prices.
+ */
+export const MAX_PRICED = 50
 /** At most this many lines are shown; the smallest refused holdings drop off. */
 export const MAX_LINES = 12
 /**
@@ -140,12 +145,17 @@ async function build(
   const held = tokens.filter((t) => t.amount > 0n && t.decimals > 0 && t.mint !== WSOL)
   if (lamports > 0n) held.push({ mint: WSOL, account, amount: lamports, decimals: 9, frozen: false })
   if (held.length === 0) return { ok: true, lines: [] }
+  // USDC, SOL and the well-known tokens are priced first; past MAX_PRICED a holding is not checked.
+  const known = (m: string) => (m === USDC || KNOWN.has(m) ? 1 : 0)
+  held.sort((a, b) => known(b.mint) - known(a.mint))
+  const unpriced = new Set(held.slice(MAX_PRICED).map((h) => h.mint))
+  const priced = held.slice(0, MAX_PRICED).map((h) => h.mint)
 
   // Names are nice to have; a Coingecko hiccup or a late answer only costs the logos.
-  const infoRead = within(d.info(held.map((h) => h.mint))).catch((): Late => LATE)
+  const infoRead = within(d.info(priced)).catch((): Late => LATE)
   let prices: Map<string, MarketPrice | null>
   try {
-    const p = await within(d.prices([...held.map((h) => h.mint), USDC]))
+    const p = await within(d.prices([...priced, USDC]))
     if (p === LATE)
       return {
         ok: false,
@@ -203,7 +213,15 @@ async function build(
   const out: Line[] = []
   const candidates: Row[] = []
   for (const r of rows) {
-    if (r.h.mint !== USDC && !r.price) {
+    if (unpriced.has(r.h.mint)) {
+      out.push(
+        line(r, {
+          ok: false,
+          reason: 'not_checked',
+          message: `Not checked: Quits prices up to ${MAX_PRICED} tokens per wallet. Choose it to check its route.`,
+        }),
+      )
+    } else if (r.h.mint !== USDC && !r.price) {
       out.push(
         line(r, {
           ok: false,

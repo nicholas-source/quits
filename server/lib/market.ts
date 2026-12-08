@@ -36,6 +36,12 @@ const BATCH = 25
  * call). Each answer also seeds the per-mint cache, so /pay judges a route with the same price the
  * checkout showed. Throws if Coingecko fails.
  */
+function chunks<T>(xs: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size))
+  return out
+}
+
 export async function marketPrices(
   mints: string[],
   now = Date.now(),
@@ -47,13 +53,18 @@ export async function marketPrices(
     if (hit && now - hit.at < TTL_MS) out.set(m, hit.price)
     else missing.push(m)
   }
-  for (let i = 0; i < missing.length; i += BATCH) {
-    const group = missing.slice(i, i + BATCH)
-    const body = await coingecko<unknown>(
-      `/simple/token_price/solana?contract_addresses=${group.join(',')}&vs_currencies=usd&include_24hr_vol=true&include_last_updated_at=true&precision=full`,
-    )
+  // The batches go out together: one round trip, not one per 25 tokens.
+  const groups = chunks(missing, BATCH)
+  const bodies = await Promise.all(
+    groups.map((group) =>
+      coingecko<unknown>(
+        `/simple/token_price/solana?contract_addresses=${group.join(',')}&vs_currencies=usd&include_24hr_vol=true&include_last_updated_at=true&precision=full`,
+      ),
+    ),
+  )
+  for (const [i, group] of groups.entries()) {
     for (const m of group) {
-      const price = parseTokenPrice(body, m)
+      const price = parseTokenPrice(bodies[i], m)
       cache.set(m, { at: now, price })
       out.set(m, price)
     }
@@ -90,10 +101,12 @@ export async function tokenInfo(mints: string[]): Promise<Map<string, TokenInfo>
     if (hit) out.set(m, hit)
     return !hit
   })
-  for (let i = 0; i < missing.length; i += 30) {
-    const body = await coingecko<unknown>(
-      `/onchain/networks/solana/tokens/multi/${missing.slice(i, i + 30).join(',')}`,
-    )
+  const bodies = await Promise.all(
+    chunks(missing, 30).map((group) =>
+      coingecko<unknown>(`/onchain/networks/solana/tokens/multi/${group.join(',')}`),
+    ),
+  )
+  for (const body of bodies) {
     for (const [m, info] of parseTokenInfo(body)) {
       infoCache.set(m, info)
       out.set(m, info)
