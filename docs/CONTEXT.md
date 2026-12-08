@@ -44,8 +44,8 @@ touching an integration.
 ## Environment
 | Var | Purpose | Where to get it |
 |---|---|---|
-| `COINGECKO_API_KEY` | server-side Coingecko calls (Analyst plan) | https://tally.so/r/4arjxO → emailed key |
-| `SOLANA_RPC_URL` | server-side mainnet RPC | Helius or another provider (free tier) |
+| `COINGECKO_API_KEY` | server-side Coingecko calls (Analyst plan: pro host, several addresses per call, onchain endpoints) | https://tally.so/r/4arjxO → emailed key; set in Vercel production with `COINGECKO_API_PLAN=pro` 2026-12-08 |
+| `SOLANA_RPC_URL` | server-side mainnet RPC | Helius free tier (`mainnet.helius-rpc.com`); set in Vercel production 2026-12-08, verified by E-003 |
 | `ELEVENLABS_API_KEY` | video voiceover (local only) | the user |
 
 ## Solana Pay transaction requests (verified 2026-12-08 against solana-foundation/solana-pay `typescript/packages/solana-pay/spec/SPEC.md`)
