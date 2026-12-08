@@ -27,3 +27,15 @@ Append-only. To change a decision, add a new entry that supersedes it.
 ## D-005 · Demo video produced without the user on camera · 2026-12-08 · accepted
 **Decision:** Captures come from a GitHub Actions Android emulator driven by a script, with Fake Wallet. The film is composed in Remotion, voiced with ElevenLabs and finished with ffmpeg. A mainnet sale uses a burner wallet the user funds (~$15); leftovers are swept back after filming. The user uploads the video and submits the form.
 **Consequences:** The emulator test wallet must load a fixed burner key for the mainnet take. That is unverified (open question in STATE). Fallback: devnet app flow plus a mainnet sale sent from the same server path, labelled as such.
+
+## D-006 · Customer flow: Quits checkout plus any-wallet fallback · 2026-12-08 · accepted
+**Decision:** The merchant's QR carries a Solana Pay transaction-request link. Opened in the Quits app on the customer's phone, it shows the token ledger (each held token priced in what it pays, checked against Coingecko, refusals with the reason), and the customer signs once through MWA in their own wallet. Scanned by any other Solana Pay wallet, the server picks the cheapest fair token the customer holds and returns that transaction directly. The demo video shows the Quits checkout.
+**Alternatives:** A, Quits on both phones only (excludes customers without the app). B, plain Solana Pay only (loses the token list and the visible refusal).
+**Consequences:** One server path builds both. The design shows a refusal at sign time (price moved), since the ledger already hides refused tokens before the customer chooses.
+**Evidence:** independent design review, 2026-12-08 (flagged that a Solana Pay QR opens the wallet, not our token list); user chose C.
+
+## D-007 · Design direction locked: v3 "till that prints" · 2026-12-08 · accepted
+**Decision:** The v3 comp (kept outside the repo) is the design. Its system is in `DESIGN.md`: obsidian and molten light at night, warm paper by day, Geist numerals, one ember accent, and the paper slip as the signature (the QR prints on it, it becomes the sealed receipt, and a refusal stamps it NOT TAKEN).
+**Alternatives:** v1 (receipt-book skeuomorph, not premium enough in review) and v2 (darker card stacks, which read as a generic crypto wallet).
+**Consequences:** The slip motion (print, seal, tear) is built early, because the design review flagged it as unproven. The till keypad must not read as a wallet's send screen: the slip and the light carry the identity there.
+**Evidence:** independent design review, 2026-12-08, v3 scores: thesis visible 9, first screen 7.5, premium 7.5. All of its findings were fixed in the comp. The render is kept outside the repo.
