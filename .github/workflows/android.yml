@@ -3,6 +3,8 @@ name: android
 on:
   push:
     branches: [main]
+    # Server and docs commits have their own checks; they must not cancel a running emulator job.
+    paths: [app/**, .github/workflows/android.yml, .github/scripts/**]
   workflow_dispatch:
 
 concurrency:
