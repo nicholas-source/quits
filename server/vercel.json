@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/pay/:token", "destination": "/api/pay?token=:token" }]
+}

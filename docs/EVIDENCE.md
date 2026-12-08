@@ -12,6 +12,7 @@ against live state before anything is published.
 | # | Date | Claim | Proof | Commit |
 |---|---|---|---|---|
 | E-001 | 2026-12-08 | One v0 transaction swaps the customer's token through Jupiter (ExactOut) and delivers exactly 5.48 USDC into a newly created merchant USDC account: SOL, BONK, WIF and JUP all pass. Mainnet `simulateTransaction`, signatures not verified, payer is a real holder of each token. | `scripts/settle-sim.mjs` · `docs/evidence/E-001-settle-sim-WIF.json` · `docs/evidence/E-001-settle-sim-BONK.json` | (foundation commit) |
+| E-002 | 2026-12-08 | The /pay route's own code builds and simulates on mainnet a payment of a ₦7,500 charge (5.485514 USDC to a brand-new shop) for a real holder paying with WIF, BONK, SOL and USDC, and with no token chosen (picks USDC). Every route was within 0.3% of the Coingecko price; transactions 478–995 bytes; the customer is the only signer. Run locally against the public RPC (the deployed route needs a keyed RPC, see CONTEXT). | `docs/evidence/E-002-pay-route-sim.txt` · `server/lib/build-payment.ts` | (this commit) |
 
 ### E-001 output (2026-12-08, re-run)
 ~~~text

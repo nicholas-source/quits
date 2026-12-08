@@ -55,3 +55,9 @@ touching an integration.
 
 ## Trap: @solana/web3.js 1.99 crashes on Vercel's Node runtime (found 2026-12-08)
 `rpc-websockets@9.3.9` (a web3.js dependency) `require()`s `uuid@14`, which is ESM-only. Local Node 26 accepts it; Vercel's runtime throws `ERR_REQUIRE_ESM` and every function importing web3.js fails with FUNCTION_INVOCATION_FAILED. Fix: `"overrides": {"rpc-websockets": {"uuid": "11.1.1"}}` in server/package.json (uuid 11 still ships CommonJS). Verified by a live POST /api/charge after redeploying.
+
+## Trap: the /pay route needs a keyed mainnet RPC (found 2026-12-08)
+- `api.mainnet-beta.solana.com` answers from a laptop (1–4.5 s) but **timed out (8 s) from Vercel fra1** on `getSignaturesForAddress`, every time.
+- `solana-rpc.publicnode.com` answers plain calls but refuses `getTokenAccountsByOwner` with 403 "Indexed requests require a personal token".
+- So `SOLANA_RPC_URL` (Helius or similar) must be set in Vercel before /pay works live. Until then the route answers 502 `rpc_unavailable` with the reason; it never builds a transaction it couldn't check.
+- Keyless Coingecko `/simple/token_price/solana` takes **one** contract address per call and returned 429 on the 4th call within a minute. BONK's price arrives in exponent form (`1.8995e-06`): `lib/fairness.ts` converts it exactly.

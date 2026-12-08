@@ -39,3 +39,9 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Alternatives:** v1 (receipt-book skeuomorph, not premium enough in review) and v2 (darker card stacks, which read as a generic crypto wallet).
 **Consequences:** The slip motion (print, seal, tear) is built early, because the design review flagged it as unproven. The till keypad must not read as a wallet's send screen: the slip and the light carry the identity there.
 **Evidence:** independent design review, 2026-12-08, v3 scores: thesis visible 9, first screen 7.5, premium 7.5. All of its findings were fixed in the comp. The render is kept outside the repo.
+
+## D-008 · A plain wallet pays with the first fair token, not the cheapest · 2026-12-08 · accepted
+**Decision:** When a wallet other than Quits scans the code and sends only its account, the server tries the customer's tokens in a fixed order (USDC, SOL, BONK, WIF, JUP, SKR, POPCAT), at most three, and returns the first that passes every check: Coingecko fairness (within 2.5% of market, $100k 24 h volume, price under 10 min old), balance, and a mainnet simulation. The Quits checkout still lets the customer choose.
+**Alternatives:** The cheapest fair token across everything held (D-006's wording). It needs a Coingecko price per held token, and keyless Coingecko allows one address per call and returned 429 on the fourth call in a minute.
+**Consequences:** Partly supersedes D-006's "cheapest fair token". Revisit once the Analyst key is in Vercel: then the server can price every held token and pick the cheapest.
+**Evidence:** keyless token_price limit and the 429, curl 2026-12-08; E-002.
