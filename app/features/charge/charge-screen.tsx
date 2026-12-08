@@ -10,12 +10,20 @@ import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { Charge, ChargeError, chargeErrorText, ChargeErrorCode, createCharge } from '@/features/charge/charge-client'
 import { HoldDial } from '@/features/charge/hold-dial'
 import { Slip } from '@/features/charge/slip'
+import { fetchStatus, LATE_MS, PayStatus, POLL_MS } from '@/features/charge/status-client'
 import { formatNaira, formatRate, formatUsdc, MAX_NAIRA_DIGITS } from '@/utils/money'
 
 type State =
   | { kind: 'pricing' }
   | { kind: 'ready'; charge: Charge; deadline: number }
   | { kind: 'failed'; code: ChargeErrorCode | 'no_wallet' | 'bad_entry' }
+
+type Priced = { charge: Charge; deadline: number }
+/** The chain's last word on this sale: settled in full, or a payment that landed short. */
+type Settled = { charge: Charge; status: Extract<PayStatus, { state: 'confirmed' | 'short' }> }
+
+/** Chain checks that fail in a row before the merchant is told the check is down. */
+const MISSES_SHOWN = 3
 
 function clock(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000))
@@ -36,6 +44,11 @@ export function ChargeScreen() {
   const [attempt, setAttempt] = useState(0)
   const [priced, setPriced] = useState<State>({ kind: 'pricing' })
   const [now, setNow] = useState(() => Date.now())
+  // Charges this sale already showed, still watched until a late payment can no longer land.
+  const [earlier, setEarlier] = useState<Priced[]>([])
+  const [settled, setSettled] = useState<Settled | null>(null)
+  const [failedOnChain, setFailedOnChain] = useState(false)
+  const [misses, setMisses] = useState(0)
   // Nothing to ask the server when the price is unreadable or there's no wallet to pay into.
   const precheck = !valid ? 'bad_entry' : !account ? 'no_wallet' : null
   const state: State = precheck ? { kind: 'failed', code: precheck } : priced
@@ -61,48 +74,103 @@ export function ChargeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, account?.address, entry, precheck])
 
-  const ready = state.kind === 'ready'
+  const current = state.kind === 'ready' ? state : null
+  const paid = settled?.status.state === 'confirmed'
+  const short = settled?.status.state === 'short'
+  const ready = current !== null && !settled
   useEffect(() => {
     if (!ready) return
     const id = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(id)
   }, [ready])
 
-  const leftMs = state.kind === 'ready' ? state.deadline - now : 0
-  const expired = state.kind === 'ready' && leftMs <= 0
+  // Ask the chain every few seconds whether this sale was paid: the live charge, plus any earlier
+  // charge whose customer may have signed just before its price ran out.
+  useEffect(() => {
+    if (settled) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tick = async () => {
+      const watch = [...(current ? [current] : []), ...earlier].filter((p) => Date.now() < p.deadline + LATE_MS)
+      if (watch.length === 0) return
+      let missed = false
+      for (const p of watch) {
+        try {
+          const s = await fetchStatus(p.charge.link, p.charge.usdcMicro)
+          if (!live) return
+          if (s.state === 'confirmed' || s.state === 'short') {
+            setSettled({ charge: p.charge, status: s })
+            void Haptics.notificationAsync(
+              s.state === 'confirmed'
+                ? Haptics.NotificationFeedbackType.Success
+                : Haptics.NotificationFeedbackType.Error,
+            )
+            return
+          }
+          if (p === current) setFailedOnChain(s.failed)
+        } catch {
+          missed = true
+        }
+      }
+      if (!live) return
+      setMisses((m) => (missed ? m + 1 : 0))
+      timer = setTimeout(tick, POLL_MS)
+    }
+    timer = setTimeout(tick, POLL_MS)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [current, earlier, settled])
+
+  const leftMs = current ? current.deadline - now : 0
+  const expired = current !== null && !settled && leftMs <= 0
   useEffect(() => {
     if (expired) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
   }, [expired])
 
   const again = () => {
+    if (current) setEarlier((e) => [...e, current])
+    setFailedOnChain(false)
+    setMisses(0)
     setPriced({ kind: 'pricing' })
     setAttempt((n) => n + 1)
   }
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const dial = Math.min(300, width - 60)
-  const grey = state.kind === 'failed' || expired
+  const trouble = state.kind === 'ready' && (misses >= MISSES_SHOWN || failedOnChain)
+  const grey = state.kind === 'failed' || expired || short
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
 
-  const primary: Primary | null = expired
+  const primary: Primary | null = paid
     ? {
-        label: 'Get a new price',
-        sub: `Same ${formatNaira(naira)}, fresh Coingecko rate`,
+        label: 'New sale',
+        sub: `${formatNaira(naira)} settled in USDC`,
         enabled: true,
-        onPress: again,
-        icon: 'retry',
+        onPress: () => router.replace('/'),
       }
-    : state.kind === 'failed'
-      ? state.code === 'no_wallet'
+    : short
+      ? { label: 'Back to the till', sub: 'This sale is not complete', enabled: true, onPress: back }
+      : expired
         ? {
-            label: 'Connect wallet',
-            sub: 'USDC from every sale lands here',
+            label: 'Get a new price',
+            sub: `Same ${formatNaira(naira)}, fresh Coingecko rate`,
             enabled: true,
-            onPress: () => router.replace('/wallet'),
+            onPress: again,
+            icon: 'retry',
           }
-        : state.code === 'bad_entry' || state.code === 'bad_price'
-          ? { label: 'Back to the till', enabled: true, onPress: back }
-          : { label: 'Try again', sub: `Same ${formatNaira(naira)}`, enabled: true, onPress: again, icon: 'retry' }
-      : null
+        : state.kind === 'failed'
+          ? state.code === 'no_wallet'
+            ? {
+                label: 'Connect wallet',
+                sub: 'USDC from every sale lands here',
+                enabled: true,
+                onPress: () => router.replace('/wallet'),
+              }
+            : state.code === 'bad_entry' || state.code === 'bad_price'
+              ? { label: 'Back to the till', enabled: true, onPress: back }
+              : { label: 'Try again', sub: `Same ${formatNaira(naira)}`, enabled: true, onPress: again, icon: 'retry' }
+          : null
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -110,7 +178,7 @@ export function ChargeScreen() {
 
       <View style={[styles.head, { marginTop: insets.top + 8, height: dial }]}>
         <View style={styles.dial}>
-          <HoldDial c={c} size={dial} left={state.kind === 'ready' ? leftMs / state.charge.holdMs : 0} />
+          <HoldDial c={c} size={dial} left={current && !settled ? leftMs / current.charge.holdMs : 0} />
         </View>
         <Text style={[styles.label, { color: c.text2 }]}>CHARGING</Text>
         <View style={styles.amountRow} accessible accessibilityLabel={`Charging ${formatNaira(naira)}`}>
@@ -119,15 +187,33 @@ export function ChargeScreen() {
             {formatNaira(naira).slice(1)}
           </Text>
         </View>
-        <Hold c={c} state={state} leftMs={leftMs} />
+        <Hold c={c} state={state} leftMs={leftMs} settled={settled} />
       </View>
 
       <View style={styles.slipArea}>
-        {state.kind === 'ready' ? (
+        {short && settled?.status.state === 'short' ? (
+          <View style={[styles.failed, { backgroundColor: c.tileTop, borderColor: c.tileEdge }]}>
+            <Text style={[styles.failedTitle, { color: c.no }]}>Paid short</Text>
+            <Text style={[styles.failedText, { color: c.text2 }]}>
+              {`Only ${formatUsdc(settled.status.usdcMicro)} of ${formatUsdc(settled.status.expectedMicro)} USDC reached the shop. This sale is not complete.`}
+            </Text>
+          </View>
+        ) : paid && settled?.status.state === 'confirmed' ? (
+          <Slip
+            link={settled.charge.link}
+            dead
+            stamp={null}
+            header={`SHOP GOT ${formatUsdc(settled.status.usdcMicro)} USDC`}
+            caption={`Paid in full · ${settled.status.signature.slice(0, 4)}…${settled.status.signature.slice(-4)}`}
+            attribution={`At ₦${formatRate(settled.charge.ngnPerUsdc)} per USDC · Data by Coingecko`}
+          />
+        ) : state.kind === 'ready' ? (
           <Slip
             link={state.charge.link}
-            expired={expired}
+            dead={expired}
+            stamp={expired ? 'EXPIRED' : null}
             header={`SHOP GETS ${formatUsdc(state.charge.usdcMicro)} USDC`}
+            caption={expired ? 'This code no longer works' : 'Scan with Quits or any Solana wallet'}
             attribution={`At ₦${formatRate(state.charge.ngnPerUsdc)} per USDC · Data by Coingecko`}
           />
         ) : state.kind === 'failed' ? (
@@ -145,7 +231,12 @@ export function ChargeScreen() {
       </View>
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + 14 }]}>
-        {primary ? (
+        {paid ? (
+          <>
+            <Steps c={c} lit={3} />
+            <PrimaryButton c={c} primary={primary!} />
+          </>
+        ) : primary ? (
           <>
             <Pressable accessibilityRole="button" onPress={back} hitSlop={12} style={styles.cancelAbove}>
               <Text style={[styles.cancel, { color: c.text2 }]}>Cancel</Text>
@@ -154,12 +245,23 @@ export function ChargeScreen() {
           </>
         ) : (
           <>
-            <Steps c={c} />
+            <Steps c={c} lit={1} />
             <View style={styles.waitRow}>
               <View style={styles.live}>
-                <View style={[styles.dot, { backgroundColor: c.amber, shadowColor: c.amber }]} />
-                <Text style={[styles.waitText, { color: c.ink }]}>
-                  {state.kind === 'pricing' ? 'Pricing at the live rate' : 'Waiting for the customer'}
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: trouble ? c.no : c.amber, shadowColor: trouble ? c.no : c.amber },
+                  ]}
+                />
+                <Text style={[styles.waitText, { color: c.ink }]} numberOfLines={1}>
+                  {state.kind === 'pricing'
+                    ? 'Pricing at the live rate'
+                    : misses >= MISSES_SHOWN
+                      ? 'Can’t reach the chain. Still checking'
+                      : failedOnChain
+                        ? 'A payment failed on chain. Waiting'
+                        : 'Waiting for the customer'}
                 </Text>
               </View>
               <Pressable accessibilityRole="button" onPress={back} hitSlop={12}>
@@ -173,7 +275,16 @@ export function ChargeScreen() {
   )
 }
 
-function Hold({ c, state, leftMs }: { c: Palette; state: State; leftMs: number }) {
+function Hold({ c, state, leftMs, settled }: { c: Palette; state: State; leftMs: number; settled: Settled | null }) {
+  if (settled) {
+    const ok = settled.status.state === 'confirmed'
+    return (
+      <View style={styles.hold}>
+        <Text style={[styles.holdClock, { color: ok ? c.ok : c.no }]}>{ok ? 'PAID' : 'SHORT'}</Text>
+        <Text style={[styles.holdText, { color: c.text2 }]}>{ok ? 'confirmed on Solana' : 'not complete'}</Text>
+      </View>
+    )
+  }
   if (state.kind !== 'ready') return <Text style={[styles.holdText, { color: c.text2 }]}> </Text>
   const out = leftMs <= 0
   return (
@@ -184,13 +295,13 @@ function Hold({ c, state, leftMs }: { c: Palette; state: State; leftMs: number }
   )
 }
 
-function Steps({ c }: { c: Palette }) {
+function Steps({ c, lit }: { c: Palette; lit: number }) {
   return (
     <View style={styles.steps}>
       {['Scan', 'Sign', 'Settled'].map((s, i) => (
         <View key={s} style={styles.step}>
-          <View style={[styles.bar, { backgroundColor: i === 0 ? c.ember : c.tileEdge }]} />
-          <Text style={[styles.stepText, { color: i === 0 ? c.ink : c.text3 }]}>{s}</Text>
+          <View style={[styles.bar, { backgroundColor: i < lit ? c.ember : c.tileEdge }]} />
+          <Text style={[styles.stepText, { color: i < lit ? c.ink : c.text3 }]}>{s}</Text>
         </View>
       ))}
     </View>

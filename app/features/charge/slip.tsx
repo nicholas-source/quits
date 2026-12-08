@@ -21,19 +21,24 @@ const TOOTH = 14
 
 /**
  * The paper slip the till prints: the QR for the customer, the USDC the shop gets, and the rate it
- * was priced at. It prints down from the top of the screen once; when the price hold ends it is
- * stamped EXPIRED and the code fades so nobody scans a dead price.
+ * was priced at. It prints down from the top of the screen once. Once the code can't be paid (the
+ * hold ended, or the sale settled) it fades so nobody scans it; an expired slip is also stamped.
  */
 export function Slip({
   link,
   header,
   attribution,
-  expired,
+  caption,
+  dead,
+  stamp: stampText,
 }: {
   link: string
   header: string
   attribution: string
-  expired: boolean
+  caption: string
+  /** The code can no longer be paid. */
+  dead: boolean
+  stamp: string | null
 }) {
   const reduce = useReducedMotion()
   const d = useMemo(() => {
@@ -43,11 +48,11 @@ export function Slip({
   const [width, setWidth] = useState(0)
   const height = useSharedValue(0)
   const printed = useSharedValue(0)
-  const stamp = useSharedValue(expired ? 1 : 0)
+  const stamp = useSharedValue(stampText ? 1 : 0)
 
   useEffect(() => {
-    stamp.set(withTiming(expired ? 1 : 0, { duration: reduce ? 150 : 200, easing: Easing.out(Easing.back(2)) }))
-  }, [expired, reduce, stamp])
+    stamp.set(withTiming(stampText ? 1 : 0, { duration: reduce ? 150 : 200, easing: Easing.out(Easing.back(2)) }))
+  }, [stampText, reduce, stamp])
 
   const paper = useAnimatedStyle(() =>
     reduce ? { opacity: printed.value } : { transform: [{ translateY: -(1 - printed.value) * (height.value + 40) }] },
@@ -73,7 +78,7 @@ export function Slip({
           <Text style={styles.header} numberOfLines={1}>
             {header}
           </Text>
-          <View style={[styles.qr, expired && styles.dead]} accessible accessibilityLabel="Payment QR code">
+          <View style={[styles.qr, dead && styles.dead]} accessible accessibilityLabel="Payment QR code">
             <Svg width={QR} height={QR} viewBox={`-2 -2 ${d.size + 4} ${d.size + 4}`}>
               <Path d={d.path} fill={INK} />
             </Svg>
@@ -81,12 +86,10 @@ export function Slip({
               <Text style={styles.logoText}>Q</Text>
             </View>
           </View>
-          <Text style={styles.caption}>
-            {expired ? 'This code no longer works' : 'Scan with Quits or any Solana wallet'}
-          </Text>
+          <Text style={styles.caption}>{caption}</Text>
           <Text style={styles.attr}>{attribution}</Text>
           <Animated.View pointerEvents="none" style={[styles.stamp, stampStyle]}>
-            <Text style={styles.stampText}>EXPIRED</Text>
+            <Text style={styles.stampText}>{stampText ?? ''}</Text>
           </Animated.View>
         </View>
         {width > 0 ? (
