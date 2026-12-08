@@ -1,3 +1,4 @@
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import {
   type AddressLookupTableAccount,
   Connection,
@@ -52,6 +53,31 @@ export function mainnetChain(env = process.env): Chain {
         if (!best || h.amount > best.amount) best = h
       }
       return best
+    },
+    async holdings(owner) {
+      const best = new Map<string, Holding & { mint: string }>()
+      for (const programId of [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID]) {
+        const res = await timed(
+          conn.getParsedTokenAccountsByOwner(new PublicKey(owner), { programId }),
+          'token accounts',
+        )
+        for (const { pubkey, account } of res.value) {
+          const info = (account.data as { parsed?: { info?: Record<string, unknown> } }).parsed?.info
+          const amt = info?.tokenAmount as { amount?: string; decimals?: number } | undefined
+          const mint = info?.mint
+          if (typeof mint !== 'string' || !amt?.amount || typeof amt.decimals !== 'number') continue
+          const h = {
+            mint,
+            account: pubkey.toBase58(),
+            amount: BigInt(amt.amount),
+            decimals: amt.decimals,
+            frozen: info?.state === 'frozen',
+          }
+          const prev = best.get(mint)
+          if (!prev || h.amount > prev.amount) best.set(mint, h)
+        }
+      }
+      return [...best.values()]
     },
     async accountExists(address) {
       return (await timed(conn.getAccountInfo(new PublicKey(address)), 'account')) !== null

@@ -85,6 +85,7 @@ function make(o: Over = {}) {
     referenceUsed: async () => false,
     lamports: async () => o.lamports ?? 50_000_000n,
     holding: async (_owner, mint) => holdings[mint] ?? null,
+    holdings: async () => [],
     accountExists: async () => false,
     lookupTables: async () => [],
     latestBlockhash: async () => Keypair.generate().publicKey.toBase58(),

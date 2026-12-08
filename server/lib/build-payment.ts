@@ -48,6 +48,8 @@ export type Chain = {
   lamports(owner: string): Promise<bigint>
   /** The owner's largest account for this SPL mint, or null. */
   holding(owner: string, mint: string): Promise<Holding | null>
+  /** Every SPL and Token-2022 mint the owner holds, each with its largest account. */
+  holdings(owner: string): Promise<(Holding & { mint: string })[]>
   accountExists(address: string): Promise<boolean>
   lookupTables(addresses: string[]): Promise<AddressLookupTableAccount[]>
   latestBlockhash(): Promise<string>
@@ -133,7 +135,14 @@ function naira(n: bigint): string {
 }
 
 /** Pays a charge with one chosen token. */
-export async function payWith(charge: Charge, account: string, mint: string, deps: Deps): Promise<PayResult> {
+export async function payWith(
+  charge: Charge,
+  account: string,
+  mint: string,
+  deps: Deps,
+  /** The token's name in messages; Coingecko's symbol for a long-tail token. */
+  sym = symbolOf(mint),
+): Promise<PayResult> {
   const { chain } = deps
   const merchant = new PublicKey(charge.merchant)
   const payer = new PublicKey(account)
@@ -209,9 +218,8 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
     } catch (e) {
       return refuse('rpc_unavailable', `Could not read the chain: ${String(e)}`)
     }
-    if (!isSol && !held) return refuse('insufficient_funds', `This wallet holds no ${symbolOf(mint)}.`)
-    if (held?.frozen)
-      return refuse('account_frozen', `Your ${symbolOf(mint)} account is frozen, so it cannot pay.`)
+    if (!isSol && !held) return refuse('insufficient_funds', `This wallet holds no ${sym}.`)
+    if (held?.frozen) return refuse('account_frozen', `Your ${sym} account is frozen, so it cannot pay.`)
     decimals = isSol ? 9 : (held as Holding).decimals
 
     let built: {
@@ -226,7 +234,7 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
         quote = await deps.quote(mint, USDC, charge.usdcMicro, maxAccounts)
       } catch (e) {
         if (e instanceof JupiterError && e.code === 'no_route') {
-          return refuse('no_route', `No market can swap ${symbolOf(mint)} into ${usdcText} right now.`)
+          return refuse('no_route', `No market can swap ${sym} into ${usdcText} right now.`)
         }
         return refuse('jupiter_unavailable', `Jupiter did not answer: ${String(e)}`)
       }
@@ -253,7 +261,7 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
         now: deps.now(),
       })
       if (!verdict.ok)
-        return refuse(verdict.reason, `Quits won't take ${symbolOf(mint)} for this sale: ${verdict.detail}.`)
+        return refuse(verdict.reason, `Quits won't take ${sym} for this sale: ${verdict.detail}.`)
       premiumBps = verdict.premiumBps
 
       const need = isSol ? maxIn + rent + ATA_RENT + FEE_RESERVE : rent + FEE_RESERVE
@@ -263,7 +271,7 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
       if (!isSol && (held as Holding).amount < maxIn) {
         return refuse(
           'insufficient_funds',
-          `You need up to ${formatUnits(maxIn, decimals)} ${symbolOf(mint)} in this wallet.`,
+          `You need up to ${formatUnits(maxIn, decimals)} ${sym} in this wallet.`,
         )
       }
       if (!isSol && lamports < need)
@@ -302,8 +310,7 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
         break
       }
     }
-    if (!built)
-      return refuse('route_too_large', `The ${symbolOf(mint)} route is too large for one transaction.`)
+    if (!built) return refuse('route_too_large', `The ${sym} route is too large for one transaction.`)
     instructions = built.ixs
     tables = built.tables
   }
@@ -342,7 +349,6 @@ export async function payWith(charge: Charge, account: string, mint: string, dep
     )
   }
 
-  const sym = symbolOf(mint)
   const pay =
     mint === USDC
       ? `${usdcText}`

@@ -8,6 +8,10 @@
     {
       "source": "/status/:token",
       "destination": "/api/status?token=:token"
+    },
+    {
+      "source": "/options/:token",
+      "destination": "/api/options?token=:token"
     }
   ]
 }
