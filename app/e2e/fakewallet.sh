@@ -182,8 +182,8 @@ fi
 
 if tap 'text="CONNECT TO TESTNET"' && wait_for 'text="Connected to Testnet"' 20; then
   ok "cluster switches to testnet"
-  tap 'text="CONNECT TO DEVNET"' && wait_for 'text="Connected to Devnet"' 20 \
-    && ok "cluster switches back to devnet" || bad "cluster switches back to devnet" "never switched back"
+  tap 'text="CONNECT TO MAINNET"' && wait_for 'text="Connected to Mainnet"' 20 \
+    && ok "cluster switches back to mainnet" || bad "cluster switches back to mainnet" "never switched back"
 else
   bad "cluster switches to testnet" "never switched"
 fi

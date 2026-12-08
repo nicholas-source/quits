@@ -149,9 +149,10 @@ export function ChargeScreen() {
         <Receipt
           c={c}
           naira={naira}
-          charge={settled.charge}
+          merchant={settled.charge.merchant}
+          ngnPerUsdc={settled.charge.ngnPerUsdc}
           status={settled.status}
-          onNewSale={() => router.replace('/')}
+          action={{ label: 'New sale', sub: 'Back to the till', onPress: () => router.replace('/') }}
         />
       </View>
     )

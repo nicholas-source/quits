@@ -14,7 +14,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { PrimaryButton } from '@/components/primary-button'
 import { fonts, Palette } from '@/constants/theme'
-import { Charge } from '@/features/charge/charge-client'
 import { PayStatus } from '@/features/charge/status-client'
 import { formatNaira, formatPremium, formatRate, formatToken, formatUsdc } from '@/utils/money'
 
@@ -58,15 +57,20 @@ function clockOf(iso: string | null): string | null {
 export function Receipt({
   c,
   naira,
-  charge,
+  merchant,
+  ngnPerUsdc,
   status,
-  onNewSale,
+  action,
 }: {
   c: Palette
   naira: bigint
-  charge: Charge
+  /** The shop's wallet, where the USDC landed. */
+  merchant: string
+  /** The rate the charge was priced at. */
+  ngnPerUsdc: string
   status: Confirmed
-  onNewSale: () => void
+  /** The screen's one primary action: a new sale for the shop, done for the customer. */
+  action: { label: string; sub: string; onPress: () => void }
 }) {
   const insets = useSafeAreaInsets()
   const reduce = useReducedMotion()
@@ -133,7 +137,7 @@ export function Receipt({
             ) : status.premiumBps !== null ? (
               <Row k="Market check" v={`${formatPremium(status.premiumBps)} · fair`} />
             ) : null}
-            <Row k="Rate" v={`₦${formatRate(charge.ngnPerUsdc)} / USDC`} last />
+            <Row k="Rate" v={`₦${formatRate(ngnPerUsdc)} / USDC`} last />
             <Pressable
               accessibilityRole="link"
               onPress={() => void Linking.openURL(COINGECKO)}
@@ -153,7 +157,7 @@ export function Receipt({
             <Text style={[styles.got, naira >= 1_000_000n && styles.gotLong]}>{`${formatNaira(naira)} received`}</Text>
             <Text style={styles.gotu}>{`${formatUsdc(status.usdcMicro)} USDC`}</Text>
             <Text style={[styles.gotNote]}>read from chain</Text>
-            <Row k="Into" v={short(charge.merchant)} carbon />
+            <Row k="Into" v={short(merchant)} carbon />
             <Row k="Signature" v={short(status.signature)} carbon last />
             <Animated.View
               style={[styles.seal, sealStyle]}
@@ -182,10 +186,7 @@ export function Receipt({
           </Svg>
         </Pressable>
         <View style={styles.fill}>
-          <PrimaryButton
-            c={c}
-            primary={{ label: 'New sale', sub: 'Back to the till', enabled: true, onPress: onNewSale }}
-          />
+          <PrimaryButton c={c} primary={{ ...action, enabled: true }} />
         </View>
       </View>
     </View>
