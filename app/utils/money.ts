@@ -52,6 +52,33 @@ export function formatRate(ngnPerUsdc: string): string {
   return `${group(s.slice(0, -2))}.${s.slice(-2)}`
 }
 
+/**
+ * A token amount in base units as "45.0203": up to `places` decimals, rounded half up, trailing
+ * zeros dropped. An amount too small to show at that precision is shown in full instead of as 0.
+ */
+export function formatToken(amount: bigint, decimals: number, places = 4): string {
+  const shown = Math.min(places, decimals)
+  const unit = 10n ** BigInt(decimals - shown)
+  let units = shown < decimals ? (amount + unit / 2n) / unit : amount
+  let d = shown
+  if (units === 0n && amount > 0n) {
+    units = amount
+    d = decimals
+  }
+  const s = units.toString().padStart(d + 1, '0')
+  const frac = d > 0 ? s.slice(-d).replace(/0+$/, '') : ''
+  const int = group(d > 0 ? s.slice(0, -d) : s)
+  return frac ? `${int}.${frac}` : int
+}
+
+/** A route's premium over the market, in basis points, as "0.31% above" (or "at market"). */
+export function formatPremium(bps: number): string {
+  if (bps === 0) return 'at market'
+  const abs = Math.abs(bps)
+  const pct = `${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}%`
+  return `${pct} ${bps > 0 ? 'above' : 'below'}`
+}
+
 export type KeyPress = { kind: 'digit'; digit: string } | { kind: 'double-zero' } | { kind: 'delete' }
 
 /**

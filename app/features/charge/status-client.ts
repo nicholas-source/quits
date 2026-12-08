@@ -12,7 +12,17 @@ export const LATE_MS = 90_000
 /** What the chain says about one charge. Amounts stay integers. */
 export type PayStatus =
   | { state: 'waiting' | 'expired'; failed: boolean }
-  | { state: 'confirmed'; signature: string; usdcMicro: bigint; payer: string; confirmedAt: string | null }
+  | {
+      state: 'confirmed'
+      signature: string
+      usdcMicro: bigint
+      payer: string
+      confirmedAt: string | null
+      /** What left the customer's wallet, read from the transaction. */
+      paid: { symbol: string; amount: bigint; decimals: number } | null
+      /** The route's premium over the Coingecko market price, from the payment memo; null when paid in USDC. */
+      premiumBps: number | null
+    }
   | { state: 'short'; signature: string; usdcMicro: bigint; expectedMicro: bigint }
 
 export class StatusError extends Error {
@@ -51,12 +61,21 @@ export function parseStatusBody(body: unknown, expectedMicro: bigint): PayStatus
           usdcMicro,
           payer: str('payer'),
           confirmedAt: str('confirmedAt') || null,
+          paid: readPaid(b.paid),
+          premiumBps: typeof b.premiumBps === 'number' && Number.isInteger(b.premiumBps) ? b.premiumBps : null,
         }
       }
       return { state: 'short', signature: str('signature'), usdcMicro, expectedMicro }
     }
   }
   throw new StatusError('unexpected')
+}
+
+function readPaid(v: unknown): { symbol: string; amount: bigint; decimals: number } | null {
+  const p = (v ?? {}) as Record<string, unknown>
+  if (typeof p.symbol !== 'string' || typeof p.amount !== 'string' || !INT.test(p.amount)) return null
+  if (typeof p.decimals !== 'number' || !Number.isInteger(p.decimals) || p.decimals < 0 || p.decimals > 18) return null
+  return { symbol: p.symbol, amount: BigInt(p.amount), decimals: p.decimals }
 }
 
 export async function fetchStatus(

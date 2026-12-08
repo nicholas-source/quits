@@ -11,6 +11,7 @@ import { Charge, ChargeError, chargeErrorText, ChargeErrorCode, createCharge } f
 import { HoldDial } from '@/features/charge/hold-dial'
 import { Slip } from '@/features/charge/slip'
 import { fetchStatus, LATE_MS, PayStatus, POLL_MS } from '@/features/charge/status-client'
+import { Receipt } from '@/features/receipt/receipt'
 import { formatNaira, formatRate, formatUsdc, MAX_NAIRA_DIGITS } from '@/utils/money'
 
 type State =
@@ -75,7 +76,6 @@ export function ChargeScreen() {
   }, [attempt, account?.address, entry, precheck])
 
   const current = state.kind === 'ready' ? state : null
-  const paid = settled?.status.state === 'confirmed'
   const short = settled?.status.state === 'short'
   const ready = current !== null && !settled
   useEffect(() => {
@@ -142,35 +142,43 @@ export function ChargeScreen() {
   const grey = state.kind === 'failed' || expired || short
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
 
-  const primary: Primary | null = paid
-    ? {
-        label: 'New sale',
-        sub: `${formatNaira(naira)} settled in USDC`,
-        enabled: true,
-        onPress: () => router.replace('/'),
-      }
-    : short
-      ? { label: 'Back to the till', sub: 'This sale is not complete', enabled: true, onPress: back }
-      : expired
-        ? {
-            label: 'Get a new price',
-            sub: `Same ${formatNaira(naira)}, fresh Coingecko rate`,
-            enabled: true,
-            onPress: again,
-            icon: 'retry',
-          }
-        : state.kind === 'failed'
-          ? state.code === 'no_wallet'
-            ? {
-                label: 'Connect wallet',
-                sub: 'USDC from every sale lands here',
-                enabled: true,
-                onPress: () => router.replace('/wallet'),
-              }
-            : state.code === 'bad_entry' || state.code === 'bad_price'
-              ? { label: 'Back to the till', enabled: true, onPress: back }
-              : { label: 'Try again', sub: `Same ${formatNaira(naira)}`, enabled: true, onPress: again, icon: 'retry' }
-          : null
+  if (settled?.status.state === 'confirmed') {
+    return (
+      <View style={[styles.screen, { backgroundColor: c.bg }]}>
+        <Image source={lightImage} style={styles.light} contentFit="cover" accessible={false} transition={300} />
+        <Receipt
+          c={c}
+          naira={naira}
+          charge={settled.charge}
+          status={settled.status}
+          onNewSale={() => router.replace('/')}
+        />
+      </View>
+    )
+  }
+
+  const primary: Primary | null = short
+    ? { label: 'Back to the till', sub: 'This sale is not complete', enabled: true, onPress: back }
+    : expired
+      ? {
+          label: 'Get a new price',
+          sub: `Same ${formatNaira(naira)}, fresh Coingecko rate`,
+          enabled: true,
+          onPress: again,
+          icon: 'retry',
+        }
+      : state.kind === 'failed'
+        ? state.code === 'no_wallet'
+          ? {
+              label: 'Connect wallet',
+              sub: 'USDC from every sale lands here',
+              enabled: true,
+              onPress: () => router.replace('/wallet'),
+            }
+          : state.code === 'bad_entry' || state.code === 'bad_price'
+            ? { label: 'Back to the till', enabled: true, onPress: back }
+            : { label: 'Try again', sub: `Same ${formatNaira(naira)}`, enabled: true, onPress: again, icon: 'retry' }
+        : null
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -198,15 +206,6 @@ export function ChargeScreen() {
               {`Only ${formatUsdc(settled.status.usdcMicro)} of ${formatUsdc(settled.status.expectedMicro)} USDC reached the shop. This sale is not complete.`}
             </Text>
           </View>
-        ) : paid && settled?.status.state === 'confirmed' ? (
-          <Slip
-            link={settled.charge.link}
-            dead
-            stamp={null}
-            header={`SHOP GOT ${formatUsdc(settled.status.usdcMicro)} USDC`}
-            caption={`Paid in full · ${settled.status.signature.slice(0, 4)}…${settled.status.signature.slice(-4)}`}
-            attribution={`At ₦${formatRate(settled.charge.ngnPerUsdc)} per USDC · Data by Coingecko`}
-          />
         ) : state.kind === 'ready' ? (
           <Slip
             link={state.charge.link}
@@ -231,12 +230,7 @@ export function ChargeScreen() {
       </View>
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + 14 }]}>
-        {paid ? (
-          <>
-            <Steps c={c} lit={3} />
-            <PrimaryButton c={c} primary={primary!} />
-          </>
-        ) : primary ? (
+        {primary ? (
           <>
             <Pressable accessibilityRole="button" onPress={back} hitSlop={12} style={styles.cancelAbove}>
               <Text style={[styles.cancel, { color: c.text2 }]}>Cancel</Text>
@@ -277,11 +271,10 @@ export function ChargeScreen() {
 
 function Hold({ c, state, leftMs, settled }: { c: Palette; state: State; leftMs: number; settled: Settled | null }) {
   if (settled) {
-    const ok = settled.status.state === 'confirmed'
     return (
       <View style={styles.hold}>
-        <Text style={[styles.holdClock, { color: ok ? c.ok : c.no }]}>{ok ? 'PAID' : 'SHORT'}</Text>
-        <Text style={[styles.holdText, { color: c.text2 }]}>{ok ? 'confirmed on Solana' : 'not complete'}</Text>
+        <Text style={[styles.holdClock, { color: c.no }]}>SHORT</Text>
+        <Text style={[styles.holdText, { color: c.text2 }]}>not complete</Text>
       </View>
     )
   }

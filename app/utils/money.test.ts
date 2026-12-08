@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatNaira,
+  formatPremium,
   formatRate,
+  formatToken,
   formatUsdc,
   MAX_NAIRA_DIGITS,
   parseDecimal,
@@ -108,5 +110,28 @@ describe('pressKey', () => {
   it('refuses a malformed digit', () => {
     expect(pressKey('1', d('a'))).toBeNull()
     expect(pressKey('1', d(''))).toBeNull()
+  })
+})
+
+describe('formatToken', () => {
+  it('shows four places, rounded half up, without trailing zeros', () => {
+    expect(formatToken(45_020_311n, 6)).toBe('45.0203')
+    expect(formatToken(45_020_350n, 6)).toBe('45.0204')
+    expect(formatToken(288_780_100_000n, 5)).toBe('2,887,801')
+    expect(formatToken(40_000_000n, 9)).toBe('0.04')
+    expect(formatToken(7n, 0)).toBe('7')
+  })
+
+  it('never shows a real payment as zero', () => {
+    expect(formatToken(12n, 9)).toBe('0.000000012')
+  })
+})
+
+describe('formatPremium', () => {
+  it('names the side of the market', () => {
+    expect(formatPremium(31)).toBe('0.31% above')
+    expect(formatPremium(-12)).toBe('0.12% below')
+    expect(formatPremium(250)).toBe('2.50% above')
+    expect(formatPremium(0)).toBe('at market')
   })
 })

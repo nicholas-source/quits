@@ -43,6 +43,24 @@ describe('parseStatusBody', () => {
     })
   })
 
+  it('reads what the customer paid with and the market check, and tolerates their absence', () => {
+    const full = parseStatusBody(
+      {
+        ...confirmed,
+        paid: { mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', symbol: 'WIF', amount: '45020311', decimals: 6 },
+        premiumBps: 31,
+      },
+      price,
+    )
+    expect(full).toMatchObject({ paid: { symbol: 'WIF', amount: 45_020_311n, decimals: 6 }, premiumBps: 31 })
+    // A malformed or missing detail drops the line, never the confirmed sale.
+    const bare = parseStatusBody(
+      { ...confirmed, paid: { symbol: 'WIF', amount: '45.02', decimals: 6 }, premiumBps: 0.5 },
+      price,
+    )
+    expect(bare).toMatchObject({ state: 'confirmed', paid: null, premiumBps: null })
+  })
+
   it('keeps a short payment short', () => {
     expect(
       parseStatusBody({ state: 'short', signature: sig, usdcMicro: '100', expectedMicro: '5485601' }, price),
