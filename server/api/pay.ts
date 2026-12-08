@@ -78,8 +78,8 @@ export async function POST(request: Request) {
 
   const deps: Deps = {
     chain: mainnetChain(),
-    quote: quoteFor,
-    instructions: instructionsFor,
+    quote: quoteExactOut,
+    instructions: swapInstructions,
     price: marketPrice,
     now: Date.now,
   }
