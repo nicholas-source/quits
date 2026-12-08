@@ -3,12 +3,13 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle, Path } from 'react-native-svg'
+import Svg, { Circle } from 'react-native-svg'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { RateStatus } from '@/features/till/rate'
 import { TillKeypad } from '@/features/till/till-keypad'
 import { useNgnRate } from '@/features/till/use-ngn-rate'
+import { Primary, PrimaryButton } from '@/components/primary-button'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatNaira, formatRate, formatUsdc, KeyPress, pressKey, usdcMicroForNaira } from '@/utils/money'
 
@@ -26,8 +27,6 @@ function hhmm(iso: string): string {
   const d = new Date(iso)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-
-type Primary = { label: string; sub?: string; enabled: boolean; onPress?: () => void }
 
 export function TillScreen() {
   const scheme = useColorScheme()
@@ -67,7 +66,12 @@ export function TillScreen() {
           ? { label: 'Getting the rate…', enabled: false }
           : naira === 0n
             ? { label: 'Enter a price', sub: 'Customer pays with any Solana token', enabled: false }
-            : { label: `Charge ${formatNaira(naira)}`, sub: 'Customer pays with any Solana token', enabled: true }
+            : {
+                label: `Charge ${formatNaira(naira)}`,
+                sub: 'Customer pays with any Solana token',
+                enabled: true,
+                onPress: () => router.push({ pathname: '/charge', params: { naira: entry } }),
+              }
 
   const grey = rate.kind === 'down' || rate.kind === 'stale'
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
@@ -176,54 +180,6 @@ function Attribution({ c, rate }: { c: Palette; rate: RateStatus }) {
   )
 }
 
-function PrimaryButton({ c, primary }: { c: Palette; primary: Primary }) {
-  const on = primary.enabled
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !on }}
-      disabled={!on}
-      onPress={primary.onPress}
-      style={({ pressed }) => [
-        styles.primary,
-        { backgroundColor: on ? c.primaryBg : c.disabledBg, opacity: pressed ? 0.9 : 1 },
-        on && {
-          shadowColor: c.ember,
-          shadowOpacity: 0.45,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 12 },
-          elevation: 10,
-        },
-      ]}
-    >
-      <View style={styles.primaryText}>
-        <Text style={[styles.primaryLabel, { color: on ? c.primaryInk : c.disabledInk }]} numberOfLines={1}>
-          {primary.label}
-        </Text>
-        {primary.sub ? (
-          <Text style={[styles.primarySub, { color: on ? c.primarySub : c.disabledInk }]} numberOfLines={1}>
-            {primary.sub}
-          </Text>
-        ) : null}
-      </View>
-      {on ? (
-        <View style={[styles.arrow, { backgroundColor: c.arrowBg }]}>
-          <Svg width={20} height={20} viewBox="0 0 20 20">
-            <Path
-              d="M4 10h12m-5-5 5 5-5 5"
-              stroke={c.arrowInk}
-              strokeWidth={2}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </View>
-      ) : null}
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   light: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 },
@@ -262,17 +218,4 @@ const styles = StyleSheet.create({
   recvText: { fontFamily: fonts.medium, fontSize: 17, flexShrink: 1 },
   attr: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, marginTop: 10 },
   bottom: { position: 'absolute', left: 12, right: 12, bottom: 0, gap: 12 },
-  primary: {
-    height: 74,
-    borderRadius: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: 24,
-    paddingRight: 10,
-  },
-  primaryText: { flexShrink: 1 },
-  primaryLabel: { fontFamily: fonts.semibold, fontSize: 18 },
-  primarySub: { fontFamily: fonts.medium, fontSize: 12, marginTop: 2 },
-  arrow: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 })

@@ -224,6 +224,36 @@ else
 fi
 
 echo
+echo "=== till and charge ==="
+# Needs the wallet connected (the flow above leaves it so) and the live rate from the server.
+# SHOTS, when set, is a folder for screenshots of each state.
+shot() { [ -n "${SHOTS:-}" ] && $ADB exec-out screencap -p > "$SHOTS/$1.png"; return 0; }
+$ADB shell cmd uimode night yes >/dev/null 2>&1
+$ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1
+sleep 4
+for k in 7 5 00; do tap "content-desc=\"$k\"" >/dev/null 2>&1; sleep 0.5; done
+if wait_for 'text="Charge ₦7,500"' 20; then
+  ok "till prices ₦7,500 at the live rate"; shot 10-till-night
+  tap 'text="Charge ₦7,500"' >/dev/null 2>&1
+  if wait_for 'content-desc="Payment QR code"' 25 && hasg 'SHOP GETS'; then
+    ok "charge prints a Solana Pay QR"; sleep 1; shot 12-charge-night
+    $ADB shell cmd uimode night no >/dev/null 2>&1; sleep 3; shot 13-charge-day
+    if wait_for 'text="price expired"' 140; then
+      ok "the price hold expires and voids the code"; sleep 1; shot 14-charge-expired-day
+    else
+      bad "the price hold expires" "no expired state after 140 s"; shot 14-charge-expired-missing
+    fi
+    tap 'text="Cancel"' >/dev/null 2>&1; sleep 2; shot 11-till-day
+  else
+    snap; bad "charge prints a Solana Pay QR" "no QR; $(grep -oE 'text="No charge made"|text="[^"]*(Coingecko|server|wallet)[^"]*"' "$SNAP" | head -2 | tr '\n' ' ')"
+    shot 12-charge-failed
+  fi
+else
+  bad "till prices ₦7,500" "the Charge button never enabled"; shot 10-till-not-ready
+fi
+$ADB shell cmd uimode night no >/dev/null 2>&1
+
+echo
 echo "=== $PASS passed, $FAIL failed ==="
 [ "$ANR_SEEN" -gt 0 ] && echo "  note: the system 'not responding' dialog was dismissed $ANR_SEEN time(s)"
 for n in ${FAILED+"${FAILED[@]}"}; do echo "  failed: $n"; done

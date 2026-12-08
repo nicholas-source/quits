@@ -82,6 +82,7 @@ describe('createCharge', () => {
     expect(r.usdcMicro).toBe(usdcMicroForNaira(7500n, rate.ngnPerUsdc).toString())
     expect(r.usdcMicro).toBe('5485438')
     expect(r.expiresAt).toBe('2026-12-08T20:02:00.000Z')
+    expect(r.issuedAt).toBe('2026-12-08T20:00:00.000Z')
     const token = r.link.replace('solana:https://quits.test/pay/', '')
     const decoded = decodeCharge(token, NOW, env)
     expect(decoded).toMatchObject({

@@ -21,6 +21,7 @@ export default function RootLayout() {
     <AppProviders>
       <Stack>
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="charge" options={{ headerShown: false }} />
         <Stack.Screen name="wallet" options={{ title: 'Wallet' }} />
       </Stack>
       <StatusBar style="auto" />

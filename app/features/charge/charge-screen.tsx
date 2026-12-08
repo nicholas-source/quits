@@ -1,0 +1,233 @@
+import * as Haptics from 'expo-haptics'
+import { Image } from 'expo-image'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Primary, PrimaryButton } from '@/components/primary-button'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { day, fonts, light, night, Palette } from '@/constants/theme'
+import { Charge, ChargeError, chargeErrorText, ChargeErrorCode, createCharge } from '@/features/charge/charge-client'
+import { HoldDial } from '@/features/charge/hold-dial'
+import { Slip } from '@/features/charge/slip'
+import { formatNaira, formatRate, formatUsdc, MAX_NAIRA_DIGITS } from '@/utils/money'
+
+type State =
+  | { kind: 'pricing' }
+  | { kind: 'ready'; charge: Charge; deadline: number }
+  | { kind: 'failed'; code: ChargeErrorCode | 'no_wallet' | 'bad_entry' }
+
+function clock(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+export function ChargeScreen() {
+  const c = useColorScheme() === 'light' ? day : night
+  const isDay = c === day
+  const insets = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
+  const router = useRouter()
+  const { account } = useSeekerWallet()
+  const { naira: entry } = useLocalSearchParams<{ naira?: string }>()
+  const valid = typeof entry === 'string' && new RegExp(`^[1-9]\\d{0,${MAX_NAIRA_DIGITS - 1}}$`).test(entry)
+  const naira = valid ? BigInt(entry) : 0n
+
+  const [attempt, setAttempt] = useState(0)
+  const [priced, setPriced] = useState<State>({ kind: 'pricing' })
+  const [now, setNow] = useState(() => Date.now())
+  // Nothing to ask the server when the price is unreadable or there's no wallet to pay into.
+  const precheck = !valid ? 'bad_entry' : !account ? 'no_wallet' : null
+  const state: State = precheck ? { kind: 'failed', code: precheck } : priced
+
+  useEffect(() => {
+    if (precheck || !account) return
+    let live = true
+    createCharge(account.address, naira)
+      .then((charge) => {
+        if (!live) return
+        setPriced({ kind: 'ready', charge, deadline: Date.now() + charge.holdMs })
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+      })
+      .catch((e: unknown) => {
+        if (!live) return
+        setPriced({ kind: 'failed', code: e instanceof ChargeError ? e.code : 'unexpected' })
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+      })
+    return () => {
+      live = false
+    }
+    // naira is derived from entry; a retry bumps attempt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, account?.address, entry, precheck])
+
+  const ready = state.kind === 'ready'
+  useEffect(() => {
+    if (!ready) return
+    const id = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(id)
+  }, [ready])
+
+  const leftMs = state.kind === 'ready' ? state.deadline - now : 0
+  const expired = state.kind === 'ready' && leftMs <= 0
+  useEffect(() => {
+    if (expired) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
+  }, [expired])
+
+  const again = () => {
+    setPriced({ kind: 'pricing' })
+    setAttempt((n) => n + 1)
+  }
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
+  const dial = Math.min(300, width - 60)
+  const grey = state.kind === 'failed' || expired
+  const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
+
+  const primary: Primary | null = expired
+    ? {
+        label: 'Get a new price',
+        sub: `Same ${formatNaira(naira)}, fresh Coingecko rate`,
+        enabled: true,
+        onPress: again,
+        icon: 'retry',
+      }
+    : state.kind === 'failed'
+      ? state.code === 'no_wallet'
+        ? {
+            label: 'Connect wallet',
+            sub: 'USDC from every sale lands here',
+            enabled: true,
+            onPress: () => router.replace('/wallet'),
+          }
+        : state.code === 'bad_entry' || state.code === 'bad_price'
+          ? { label: 'Back to the till', enabled: true, onPress: back }
+          : { label: 'Try again', sub: `Same ${formatNaira(naira)}`, enabled: true, onPress: again, icon: 'retry' }
+      : null
+
+  return (
+    <View style={[styles.screen, { backgroundColor: c.bg }]}>
+      <Image source={lightImage} style={styles.light} contentFit="cover" accessible={false} transition={300} />
+
+      <View style={[styles.head, { marginTop: insets.top + 8, height: dial }]}>
+        <View style={styles.dial}>
+          <HoldDial c={c} size={dial} left={state.kind === 'ready' ? leftMs / state.charge.holdMs : 0} />
+        </View>
+        <Text style={[styles.label, { color: c.text2 }]}>CHARGING</Text>
+        <View style={styles.amountRow} accessible accessibilityLabel={`Charging ${formatNaira(naira)}`}>
+          <Text style={[styles.currency, { color: c.text2 }]}>₦</Text>
+          <Text style={[styles.amount, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+            {formatNaira(naira).slice(1)}
+          </Text>
+        </View>
+        <Hold c={c} state={state} leftMs={leftMs} />
+      </View>
+
+      <View style={styles.slipArea}>
+        {state.kind === 'ready' ? (
+          <Slip
+            link={state.charge.link}
+            expired={expired}
+            header={`SHOP GETS ${formatUsdc(state.charge.usdcMicro)} USDC`}
+            attribution={`At ₦${formatRate(state.charge.ngnPerUsdc)} per USDC · Data by Coingecko`}
+          />
+        ) : state.kind === 'failed' ? (
+          <View style={[styles.failed, { backgroundColor: c.tileTop, borderColor: c.tileEdge }]}>
+            <Text style={[styles.failedTitle, { color: c.no }]}>No charge made</Text>
+            <Text style={[styles.failedText, { color: c.text2 }]}>
+              {state.code === 'no_wallet'
+                ? 'Connect the wallet the USDC should go to, then charge again.'
+                : state.code === 'bad_entry'
+                  ? 'This price could not be read. Enter it again on the till.'
+                  : chargeErrorText(state.code)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={[styles.foot, { paddingBottom: insets.bottom + 14 }]}>
+        {primary ? (
+          <>
+            <Pressable accessibilityRole="button" onPress={back} hitSlop={12} style={styles.cancelAbove}>
+              <Text style={[styles.cancel, { color: c.text2 }]}>Cancel</Text>
+            </Pressable>
+            <PrimaryButton c={c} primary={primary} />
+          </>
+        ) : (
+          <>
+            <Steps c={c} />
+            <View style={styles.waitRow}>
+              <View style={styles.live}>
+                <View style={[styles.dot, { backgroundColor: c.amber, shadowColor: c.amber }]} />
+                <Text style={[styles.waitText, { color: c.ink }]}>
+                  {state.kind === 'pricing' ? 'Pricing at the live rate' : 'Waiting for the customer'}
+                </Text>
+              </View>
+              <Pressable accessibilityRole="button" onPress={back} hitSlop={12}>
+                <Text style={[styles.cancel, { color: c.text2 }]}>Cancel</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+      </View>
+    </View>
+  )
+}
+
+function Hold({ c, state, leftMs }: { c: Palette; state: State; leftMs: number }) {
+  if (state.kind !== 'ready') return <Text style={[styles.holdText, { color: c.text2 }]}> </Text>
+  const out = leftMs <= 0
+  return (
+    <View style={styles.hold}>
+      <Text style={[styles.holdClock, { color: out ? c.no : c.ink }]}>{clock(leftMs)}</Text>
+      <Text style={[styles.holdText, { color: c.text2 }]}>{out ? 'price expired' : 'price holds'}</Text>
+    </View>
+  )
+}
+
+function Steps({ c }: { c: Palette }) {
+  return (
+    <View style={styles.steps}>
+      {['Scan', 'Sign', 'Settled'].map((s, i) => (
+        <View key={s} style={styles.step}>
+          <View style={[styles.bar, { backgroundColor: i === 0 ? c.ember : c.tileEdge }]} />
+          <Text style={[styles.stepText, { color: i === 0 ? c.ink : c.text3 }]}>{s}</Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  light: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 },
+  head: { alignItems: 'center', justifyContent: 'center' },
+  dial: { position: 'absolute', top: 0 },
+  label: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5 },
+  amountRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 6, maxWidth: 220 },
+  currency: { fontFamily: fonts.light, fontSize: 32, marginTop: 6, marginRight: 2 },
+  amount: { fontFamily: fonts.medium, fontSize: 60, letterSpacing: -3, includeFontPadding: false, flexShrink: 1 },
+  hold: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 8 },
+  holdClock: { fontFamily: fonts.mono, fontSize: 22, letterSpacing: -0.4 },
+  holdText: { fontFamily: fonts.medium, fontSize: 15 },
+  slipArea: { flex: 1, paddingHorizontal: 30, paddingTop: 14 },
+  failed: { borderRadius: 24, borderWidth: 1, padding: 20, gap: 8 },
+  failedTitle: { fontFamily: fonts.semibold, fontSize: 17 },
+  failedText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
+  foot: { paddingHorizontal: 12, gap: 14 },
+  cancelAbove: { alignSelf: 'center' },
+  cancel: { fontFamily: fonts.medium, fontSize: 15, paddingVertical: 6 },
+  steps: { flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
+  step: { flex: 1, gap: 8 },
+  bar: { height: 3, borderRadius: 2 },
+  stepText: { fontFamily: fonts.medium, fontSize: 12 },
+  waitRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingBottom: 6,
+  },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4, shadowOpacity: 1, shadowRadius: 6, elevation: 3 },
+  waitText: { fontFamily: fonts.medium, fontSize: 14 },
+})

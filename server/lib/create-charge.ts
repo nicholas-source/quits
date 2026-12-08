@@ -12,6 +12,8 @@ export type ChargeResult = {
   usdcMicro: string
   ngnPerUsdc: string
   rateUpdatedAt: string
+  /** Server time when the charge was signed; the app counts down from expiresAt - issuedAt. */
+  issuedAt: string
   expiresAt: string
   link: string
 }
@@ -62,6 +64,7 @@ export async function createCharge(input: unknown, deps: Deps): Promise<ChargeRe
     usdcMicro: usdcMicro.toString(),
     ngnPerUsdc: rate.ngnPerUsdc,
     rateUpdatedAt: rate.updatedAt,
+    issuedAt: new Date(now).toISOString(),
     expiresAt: new Date(expires * 1000).toISOString(),
     link: payLink(deps.origin, token),
   }
