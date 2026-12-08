@@ -80,6 +80,7 @@
     "@vitest/coverage-v8": "^5.0.2",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~58.0.4",
+    "patch-package": "8.0.1",
     "prettier": "^3.9.6",
     "test-renderer": "^1.2.0",
     "typescript": "~6.0.3",

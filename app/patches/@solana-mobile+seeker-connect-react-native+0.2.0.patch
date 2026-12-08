@@ -1,0 +1,113 @@
+diff --git a/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectButtonManager.kt b/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectButtonManager.kt
+--- a/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectButtonManager.kt
++++ b/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectButtonManager.kt
+@@ -1,5 +1,7 @@
+ package com.solanamobile.seekerconnect.reactnative
+ 
++import android.content.Context
++import android.widget.FrameLayout
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+@@ -16,8 +18,52 @@ import com.facebook.react.uimanager.events.Event
+ import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+ import com.solanamobile.seekerconnect.compose.SeekerConnectButtonVariant
+ 
++/**
++ * Holds the Compose button. React Native can measure a view before it is attached to a window
++ * (a screen pushed by a deep link), and a ComposeView measured then throws "Cannot locate
++ * windowRecomposer". So the ComposeView joins only while the holder is attached, and leaves on
++ * detach, when its composition is disposed: a detached holder never holds a ComposeView.
++ */
++class ButtonHolder(context: Context) : FrameLayout(context) {
++    internal val props = SeekerConnectButtonManager.Props()
++    private var button: ComposeView? = null
++
++    override fun onAttachedToWindow() {
++        super.onAttachedToWindow()
++        if (button != null) return
++        val view = ComposeView(context)
++        view.setContent {
++            SeekerConnectButton(
++                onClick = { SeekerConnectButtonManager.dispatchPress(this) },
++                variant = props.variant,
++                enabled = props.enabled,
++                darkTheme = props.darkTheme ?: isSystemInDarkTheme(),
++            )
++        }
++        button = view
++        addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
++    }
++
++    override fun onDetachedFromWindow() {
++        button?.let { removeView(it) }
++        button = null
++        super.onDetachedFromWindow()
++    }
++
++    // React Native lays out its own views, so a child added here would never get a layout pass.
++    private val relayout = Runnable {
++        measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
++        layout(left, top, right, bottom)
++    }
++
++    override fun requestLayout() {
++        super.requestLayout()
++        post(relayout)
++    }
++}
++
+ /** `<SeekerConnectButton>`: the Compose "… with Seeker" button as a React Native view. */
+-class SeekerConnectButtonManager : SimpleViewManager<ComposeView>() {
++class SeekerConnectButtonManager : SimpleViewManager<ButtonHolder>() {
+     /** Props of one button instance; Compose state, so prop updates recompose it. */
+     internal class Props {
+         var variant by mutableStateOf(SeekerConnectButtonVariant.CONNECT)
+@@ -27,32 +73,21 @@ class SeekerConnectButtonManager : SimpleViewManager<ComposeView>() {
+ 
+     override fun getName() = NAME
+ 
+-    override fun createViewInstance(context: ThemedReactContext): ComposeView = ComposeView(context).apply {
+-        val props = Props()
+-        tag = props
+-        setContent {
+-            SeekerConnectButton(
+-                onClick = { dispatchPress(this) },
+-                variant = props.variant,
+-                enabled = props.enabled,
+-                darkTheme = props.darkTheme ?: isSystemInDarkTheme(),
+-            )
+-        }
+-    }
++    override fun createViewInstance(context: ThemedReactContext): ButtonHolder = ButtonHolder(context)
+ 
+     @ReactProp(name = "variant")
+-    fun setVariant(view: ComposeView, variant: String?) {
++    fun setVariant(view: ButtonHolder, variant: String?) {
+         view.props.variant = if (variant == "sign-in") SeekerConnectButtonVariant.SIGN_IN else SeekerConnectButtonVariant.CONNECT
+     }
+ 
+     @ReactProp(name = "enabled", defaultBoolean = true)
+-    fun setEnabled(view: ComposeView, enabled: Boolean) {
++    fun setEnabled(view: ButtonHolder, enabled: Boolean) {
+         view.props.enabled = enabled
+     }
+ 
+     /** "dark" or "light" names the screen's scheme; anything else follows the system. */
+     @ReactProp(name = "theme")
+-    fun setTheme(view: ComposeView, theme: String?) {
++    fun setTheme(view: ButtonHolder, theme: String?) {
+         view.props.darkTheme = when (theme) {
+             "dark" -> true
+             "light" -> false
+@@ -77,9 +112,7 @@ class SeekerConnectButtonManager : SimpleViewManager<ComposeView>() {
+     companion object {
+         const val NAME = "SeekerConnectButton"
+ 
+-        private val ComposeView.props get() = tag as Props
+-
+-        private fun dispatchPress(view: ComposeView) {
++        internal fun dispatchPress(view: ButtonHolder) {
+             val context = view.context as ReactContext
+             UIManagerHelper.getEventDispatcherForReactTag(context, view.id)
+                 ?.dispatchEvent(PressEvent(UIManagerHelper.getSurfaceId(context), view.id))
