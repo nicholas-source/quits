@@ -52,8 +52,8 @@ export class ChargeError extends Error {
   }
 }
 
-/** Decodes and authenticates a token. Throws ChargeError; an expired charge is refused at `now`. */
-export function decodeCharge(token: string, now = Date.now(), env = process.env): Charge {
+/** Decodes and authenticates a token, whatever its age (a paid charge stays checkable). Throws ChargeError. */
+export function readCharge(token: string, env = process.env): Charge {
   if (!/^[A-Za-z0-9_-]+$/.test(token)) throw new ChargeError('malformed')
   const raw = Buffer.from(token, 'base64url')
   if (raw.length !== BODY + MAC || raw.readUInt8(0) !== VERSION) throw new ChargeError('malformed')
@@ -66,6 +66,12 @@ export function decodeCharge(token: string, now = Date.now(), env = process.env)
     usdcMicro: body.readBigUInt64BE(73),
     expires: body.readUInt32BE(81),
   }
+  return charge
+}
+
+/** Decodes and authenticates a token for payment. Throws ChargeError; an expired charge is refused at `now`. */
+export function decodeCharge(token: string, now = Date.now(), env = process.env): Charge {
+  const charge = readCharge(token, env)
   if (now / 1000 > charge.expires) throw new ChargeError('expired')
   return charge
 }

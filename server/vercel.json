@@ -1,4 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/pay/:token", "destination": "/api/pay?token=:token" }]
+  "rewrites": [
+    {
+      "source": "/pay/:token",
+      "destination": "/api/pay?token=:token"
+    },
+    {
+      "source": "/status/:token",
+      "destination": "/api/status?token=:token"
+    }
+  ]
 }
