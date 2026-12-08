@@ -41,6 +41,25 @@ bash app/e2e/fakewallet.sh 2>&1 | tee "$OUT/e2e.log"
 STATUS=${PIPESTATUS[0]}
 
 $ADB exec-out screencap -p > "$OUT/99-end.png"
+
+# The till, with a price typed in, at night and by day. Keys are found by their accessibility label.
+tapdesc() {
+  $ADB shell uiautomator dump /sdcard/till-ui.xml >/dev/null 2>&1
+  local b
+  b=$($ADB shell cat /sdcard/till-ui.xml | tr "<" "\n" | grep -F "content-desc=\"$1\"" | grep -oE "bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" | head -1 | grep -oE "[0-9]+")
+  [ -n "$b" ] || { echo "till key not found: $1"; return 1; }
+  set -- $b
+  $ADB shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+$ADB shell cmd uimode night yes >/dev/null 2>&1
+$ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1
+sleep 4
+for k in 7 5 00; do tapdesc "$k"; sleep 0.4; done
+sleep 1
+$ADB exec-out screencap -p > "$OUT/10-till-night.png"
+$ADB shell cmd uimode night no >/dev/null 2>&1
+sleep 4
+$ADB exec-out screencap -p > "$OUT/11-till-day.png"
 touch "$OUT/.stop-rec"
 $ADB shell pkill -INT screenrecord >/dev/null 2>&1 || true
 wait "$REC" 2>/dev/null

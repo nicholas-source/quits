@@ -38,7 +38,8 @@ snap() {
 hasg()      { grep -q -- "$1" "$SNAP"; }
 in_wallet() { $ADB shell dumpsys activity activities 2>/dev/null \
                 | grep -oE 'topResumedActivity=[^}]*' | grep -q "$FW/"; }
-app_front() { $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; }
+# The wallet flows live on the /wallet screen; the deep link opens it whatever screen is up.
+app_front() { $ADB shell am start -a android.intent.action.VIEW -d "quits://wallet" "$APP" >/dev/null 2>&1; sleep 2; }
 
 rn_err()    { grep -oE 'text="[^"]*(Uncaught|Unhandled)[^"]*"' "$SNAP" | head -1; }
 rn_err_id() { grep -oE 'Uncaught \(in promise, id: [0-9]+' "$SNAP" | grep -oE '[0-9]+$' | tail -1; }
