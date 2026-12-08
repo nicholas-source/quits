@@ -1,0 +1,11 @@
+HTTP/2 200 
+age: 8
+cache-control: public
+content-type: application/json
+date: Tue, 08 Dec 2026 19:48:46 GMT
+server: Vercel
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-vercel-cache: HIT
+x-vercel-id: fra1::iad1::jz574-1796759334428-a13c3b037ad6
+
+{"pair":"USDC/NGN","ngnPerUsdc":"1367.24766426285","updatedAt":"2026-12-08T19:48:34.000Z","fetchedAt":"2026-12-08T19:48:46.458Z","source":"coingecko"}

@@ -47,3 +47,11 @@ touching an integration.
 | `COINGECKO_API_KEY` | server-side Coingecko calls (Analyst plan) | https://tally.so/r/4arjxO → emailed key |
 | `SOLANA_RPC_URL` | server-side mainnet RPC | Helius or another provider (free tier) |
 | `ELEVENLABS_API_KEY` | video voiceover (local only) | the user |
+
+## Solana Pay transaction requests (verified 2026-12-08 against solana-foundation/solana-pay `typescript/packages/solana-pay/spec/SPEC.md`)
+- Link is `solana:<link>`, where link is an absolute HTTPS URL. **If it has query parameters it must be URL-encoded; if not, it should not be** (a shorter link makes a less dense QR). So Quits puts the charge token in the path: `solana:https://quits-flax.vercel.app/pay/<token>`.
+- GET → `{"label","icon"}`; icon must be an absolute URL to an SVG, PNG or WebP file.
+- POST body `{"account":"<base58>"}` → `{"transaction":"<base64 serialized>","message"?}`. With no signatures, the wallet sets feePayer = account and the latest blockhash itself; any signature expected from someone other than `account` makes the wallet reject it as malicious.
+
+## Trap: @solana/web3.js 1.99 crashes on Vercel's Node runtime (found 2026-12-08)
+`rpc-websockets@9.3.9` (a web3.js dependency) `require()`s `uuid@14`, which is ESM-only. Local Node 26 accepts it; Vercel's runtime throws `ERR_REQUIRE_ESM` and every function importing web3.js fails with FUNCTION_INVOCATION_FAILED. Fix: `"overrides": {"rpc-websockets": {"uuid": "11.1.1"}}` in server/package.json (uuid 11 still ships CommonJS). Verified by a live POST /api/charge after redeploying.
