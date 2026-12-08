@@ -1,0 +1,25 @@
+# strategy, research, secrets
+internal/
+.env
+.env.*
+!.env.example
+*.keypair.json
+burner*.json
+
+# deps and build output
+node_modules/
+dist/
+build/
+.expo/
+.vercel/
+out/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+
+# tool scratch
+.playwright-mcp/
+.DS_Store
+video/out/
+video/public/captures/
