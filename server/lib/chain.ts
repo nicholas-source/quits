@@ -106,8 +106,6 @@ export function mainnetChain(env = process.env): Chain {
 
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const WSOL_MINT = 'So11111111111111111111111111111111111111112'
-/** Rent for a new token account (165 bytes), in lamports. */
-const ATA_RENT = 2_039_280n
 
 type Balances =
   | { mint: string; owner?: string; uiTokenAmount: { amount: string; decimals?: number } }[]
@@ -135,10 +133,11 @@ export type SaleMeta = {
 
 /**
  * What left the customer's wallet in a payment. A token payment is the drop in that token. A SOL
- * payment is the drop in lamports, less the network fee and, when this payment opened the shop's
- * USDC account, that account's rent, so the figure is what the swap itself took.
+ * payment is the drop in lamports, less the network fee and the rent of every account the payment
+ * opened (an account that held no lamports before and holds some after), so the figure is what the
+ * swap itself took. The rent is read from the transaction, not assumed: it changes with the network.
  */
-export function spentBy(meta: SaleMeta, payer: string, merchant: string): Paid | null {
+export function spentBy(meta: SaleMeta, payer: string): Paid | null {
   const mints = new Set(
     [...(meta.preTokenBalances ?? []), ...(meta.postTokenBalances ?? [])]
       .filter((b) => b.owner === payer)
@@ -155,11 +154,14 @@ export function spentBy(meta: SaleMeta, payer: string, merchant: string): Paid |
     best = { mint, amount: drop, decimals: entry?.uiTokenAmount.decimals ?? 0 }
   }
   if (best) return best
-  const opened = !(meta.preTokenBalances ?? []).some((b) => b.owner === merchant && b.mint === USDC_MINT)
   const pre = meta.preBalances[0]
   const post = meta.postBalances[0]
   if (pre === undefined || post === undefined) return null
-  const lamports = BigInt(pre) - BigInt(post) - BigInt(meta.fee) - (opened ? ATA_RENT : 0n)
+  let rent = 0n
+  for (let i = 1; i < meta.preBalances.length; i++)
+    if (meta.preBalances[i] === 0 && (meta.postBalances[i] ?? 0) > 0)
+      rent += BigInt(meta.postBalances[i] ?? 0)
+  const lamports = BigInt(pre) - BigInt(post) - BigInt(meta.fee) - rent
   return lamports > 0n ? { mint: WSOL_MINT, amount: lamports, decimals: 9 } : null
 }
 
@@ -169,7 +171,9 @@ export function spentBy(meta: SaleMeta, payer: string, merchant: string): Paid |
  */
 export function memoPremium(logs: string[] | null | undefined): number | null {
   for (const line of logs ?? []) {
-    const m = /Memo \(len \d+\): "Quits \d+NGN \S+ fair (-?\d+)bps"/.exec(line)
+    // The Memo program logs "Memo (len N)" and then the text on a line of its own; older runtimes
+    // logged both on one line, quoted. Read either.
+    const m = /(?:^Program log: |: ")Quits \d+NGN \S+ fair (-?\d+)bps"?$/.exec(line)
     if (m) return Number(m[1])
   }
   return null
@@ -201,7 +205,7 @@ export function statusChain(env = process.env): Pick<StatusDeps, 'signatures' | 
         payer,
         blockTime: tx.blockTime ?? null,
         err: meta.err,
-        paid: spentBy(meta, payer, owner),
+        paid: spentBy(meta, payer),
         premiumBps: memoPremium(meta.logMessages),
       }
     },

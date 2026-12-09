@@ -274,10 +274,11 @@ real_sale() {
     bad "real sale confirmed on chain" "the server never read it as confirmed"; shot 43-sale-unconfirmed; return
   fi
   ok "real sale confirmed on chain: $(echo "$status" | grep -oE '"signature":"[^"]+"')"
-  if wait_ocr 'Paid in full' 60; then
+  # OCR can miss the large title; the two copies' labels only exist on a sealed receipt.
+  if wait_ocr 'Paid in full|CUSTOMER COPY|SHOP COPY' 60; then
     ok "the checkout seals the receipt only after the USDC is read back"; sleep 2; shot 43-sale-receipt
   else
-    bad "the receipt" "no 'Paid in full' on screen: ${OCR_SEEN:0:160}"; shot 43-sale-no-receipt
+    bad "the receipt" "no sealed receipt on screen: ${OCR_SEEN:0:160}"; shot 43-sale-no-receipt
   fi
 }
 

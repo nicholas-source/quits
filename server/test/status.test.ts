@@ -123,7 +123,7 @@ describe('spentBy', () => {
       preTokenBalances: [bal(WIF, payer, '100000000'), bal(USDC, shop, '0')],
       postTokenBalances: [bal(WIF, payer, '54979689'), bal(USDC, shop, '5489623')],
     }
-    expect(spentBy(meta, payer, shop)).toEqual({ mint: WIF, amount: 45_020_311n, decimals: 6 })
+    expect(spentBy(meta, payer)).toEqual({ mint: WIF, amount: 45_020_311n, decimals: 6 })
   })
 
   it('reads a SOL payment less the fee, and less the rent when it opened the shop account', () => {
@@ -133,15 +133,42 @@ describe('spentBy', () => {
       preTokenBalances: [bal(USDC, shop, '0')],
       postTokenBalances: [bal(USDC, shop, '5489623')],
     }
-    expect(spentBy({ ...kept, postBalances: [1_000_000_000 - 5_000 - Number(swap)] }, payer, shop)).toEqual({
+    expect(spentBy({ ...kept, postBalances: [1_000_000_000 - 5_000 - Number(swap)] }, payer)).toEqual({
       mint: 'So11111111111111111111111111111111111111112',
       amount: swap,
       decimals: 9,
     })
-    const opened = { ...base, preTokenBalances: [], postTokenBalances: [bal(USDC, shop, '5489623')] }
+    const opened = {
+      ...base,
+      preBalances: [1_000_000_000, 0],
+      preTokenBalances: [],
+      postTokenBalances: [bal(USDC, shop, '5489623')],
+    }
     expect(
-      spentBy({ ...opened, postBalances: [1_000_000_000 - 5_000 - 2_039_280 - Number(swap)] }, payer, shop),
+      spentBy(
+        { ...opened, postBalances: [1_000_000_000 - 5_000 - 2_039_280 - Number(swap), 2_039_280] },
+        payer,
+      ),
     ).toMatchObject({ amount: swap })
+  })
+
+  it('takes the rent of each account the payment opened from the chain, not from a constant', () => {
+    // Mainnet sale 4duo8zHf… (slot 479459531): the payment opened the shop's USDC account and
+    // Jupiter's setup opened the payer's, each holding 1,488,440 lamports of rent. The pool took
+    // 1,172,818 lamports. Balances of the untouched accounts are trimmed.
+    const sale: SaleMeta = {
+      err: null,
+      fee: 5_000,
+      preBalances: [33_400_000, 0, 0, 0, 1_488_943, 13_303_330_975],
+      postBalances: [29_245_302, 1_488_440, 0, 1_488_440, 1_488_943, 13_304_503_793],
+      preTokenBalances: [],
+      postTokenBalances: [bal(USDC, shop, '73263'), bal(USDC, payer, '0')],
+    }
+    expect(spentBy(sale, payer)).toEqual({
+      mint: 'So11111111111111111111111111111111111111112',
+      amount: 1_172_818n,
+      decimals: 9,
+    })
   })
 })
 
@@ -151,5 +178,18 @@ describe('memoPremium', () => {
     expect(memoPremium(['Program log: Memo (len 35): "Quits 7500NGN GWRX7phL fair -12bps"'])).toBe(-12)
     expect(memoPremium(['Program log: Memo (len 27): "Quits 7500NGN GWRX7phL usdc"'])).toBeNull()
     expect(memoPremium(null)).toBeNull()
+  })
+
+  it('reads the memo as mainnet logs it, the text on its own line', () => {
+    const logs = [
+      'Program Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH invoke [1]',
+      'Program log: Memo (len 33)',
+      'Program log: Quits 100NGN FcDrqDyS fair -13bps',
+      'Program Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH success',
+    ]
+    expect(memoPremium(logs)).toBe(-13)
+    expect(memoPremium(['Program log: Quits 100NGN FcDrqDyS fair 8bps'])).toBe(8)
+    expect(memoPremium(['Program log: Quits 100NGN FcDrqDyS usdc'])).toBeNull()
+    expect(memoPremium(['Program log: Someone else: Quits 1NGN x fair 5bps'])).toBeNull()
   })
 })
