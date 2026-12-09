@@ -31,14 +31,19 @@ Note: D-009 made mainnet the default, so "signs a devnet transaction" in the M1 
 - [x] Customer signs the /pay transaction in Fake Wallet on the emulator; done when the e2e reaches the signing step and the app shows the wallet's answer (sent, or declined): run 48336509285, 25/25 (decline, signed-not-sent, unseen send)
 - [x] Shop name: the merchant sets a name once and the checkout header shows it instead of the address; done on an emulator screenshot: E-006 checkout.png
 - [x] Receipt on real data from a confirmed sale (needs the funded burner, ops item); done when a receipt screenshot shows QUITS and a Solscan link: E-006 receipt.png (seal, and a Verify link to Solana Explorer rather than Solscan; its "You paid" line predates the bc5f260 fix)
-- [ ] Return the payer's USDC-account deposit: close it after the swap when this payment opened it (E-007 proves it for SOL); done when /pay does it and a mainnet simulation of the route's own transaction shows the exact USDC and the refund
+- [x] Return the payer's USDC-account deposit: close it after the swap when this payment opened it (E-007 proves it for SOL); done when /pay does it and a mainnet simulation of the route's own transaction shows the exact USDC and the refund: 2d9c1ef, E-007 route-check.txt
 
 ### M2–M5
-- Placeholder: items written when the previous milestone closes.
+Order (user, 2026-12-09): the whole app's UI is finished and seen by the user before anything is
+filmed. Nothing that leads to the video starts until the user has approved the screens.
+- [ ] M3 UI pass, first: the D-014 deferred items, every state captured on the emulator at 360 and 412 dp, then a gallery of every screen for the user's review; done when the user approves it
+- [ ] M3 cold judging: the `hackathon-judge` subagent scores the first screen and the flow against the best products in the category; findings fixed before the video
+- [ ] M4 video direction, only after UI approval: a video-director subagent writes the shot list and script (docs/VIDEO.md), a motion-expert subagent sets the motion and timing, and the judge subagent reviews the cut; done when the cut passes the judge and the user
+- [ ] M4 filmed sale paid in a token other than SOL (closes C-1's gap), with the burner funded for it
 
 ### Ops (people and accounts, owner: user)
 - [x] Claim the Coingecko Analyst key; set in Vercel production (`/api/health` reports plan pro, 2026-12-09)
-- [ ] ElevenLabs API key in `.env.local`
+- [x] ElevenLabs API key in `.env.local` (set by the user; confirmed present 2026-12-09)
 - [ ] Fund the demo burner with ~$15 of SOL around 2026-12-12 (swept back after the video)
 - [ ] Upload the final mp4 (YouTube unlisted) and submit the form on 2026-12-14
 
