@@ -11,6 +11,10 @@ on:
         description: Pay one real ₦100 mainnet sale from the burner to the test shop (moves about $0.10), then stop
         type: boolean
         default: false
+      self_sale:
+        description: The burner's till charges ₦100 and the burner pays it (about $0.10 of swap and fees), to see both receipts, then stop
+        type: boolean
+        default: false
 
 concurrency:
   # A manual run (the real sale) never cancels, or is cancelled by, the push runs.
@@ -139,7 +143,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: bash .github/scripts/emulator-e2e.sh
         env:
-          REAL_SALE: ${{ inputs.real_sale && '1' || '' }}
+          REAL_SALE: ${{ inputs.self_sale && 'self' || inputs.real_sale && '1' || '' }}
           # The test shop's public address (docs/CONTEXT.md); its key never leaves the builder's Mac.
           QUITS_TEST_SHOP: n3yffZnB52bdNoEeBNSueSn6i68JajhkKbQVvHMp9Dv
       - uses: actions/upload-artifact@v7.0.2

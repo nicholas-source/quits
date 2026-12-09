@@ -282,11 +282,84 @@ real_sale() {
   fi
 }
 
+QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
+qr_link() {
+  $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
+  zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
+}
+wait_qr() {  # [timeout_s]
+  local end=$(( SECONDS + ${1:-25} ))
+  while [ "$SECONDS" -lt "$end" ]; do QR_LINK=$(qr_link) && return 0; sleep 1; done
+  return 1
+}
+charge_waiting() {  # the server's verdict on the token in QR_LINK
+  curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/${QR_LINK##*/pay/}" | grep -q '"state":"waiting"'
+}
+# One real ₦100 sale where the burner is both shop and customer, run only by hand (workflow_dispatch
+# with self_sale). The till charges, the same phone pays from the checkout, and once the chain has
+# it both receipts must appear: the customer's on the checkout, the shop's on the till's charge
+# screen underneath (Android back pops the checkout; the charge screen kept asking the chain).
+self_sale() {
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1; sleep 4
+  if wait_for 'text="Name your shop"' 15; then
+    tap 'text="Name your shop"' >/dev/null 2>&1
+    wait_for 'class="android.widget.EditText"' 15 && $ADB shell input text "${SHOP_NAME// /%s}"; sleep 1
+    tap 'text="Save and open the till"' >/dev/null 2>&1 || $ADB shell input keyevent KEYCODE_ENTER
+    sleep 3
+  fi
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1; sleep 2
+  for k in 1 00; do tap "content-desc=\"$k\"" >/dev/null 2>&1; sleep 0.5; done
+  if ! wait_for 'text="Charge ₦100"' 30; then
+    snap; bad "self sale: till charges ₦100" "$(grep -oE 'text="[^"]*(account|SOL|rate|Connect)[^"]*"' "$SNAP" | head -3 | tr '\n' ' ')"
+    shot 50-self-till-not-ready; return
+  fi
+  shot 50-self-till
+  tap 'text="Charge ₦100"' >/dev/null 2>&1
+  if ! wait_qr 25 || ! charge_waiting; then bad "self sale: charge QR" "no QR the server accepts"; shot 51-self-no-qr; return; fi
+  SIGN_TOKEN=${QR_LINK##*/pay/}
+  echo "         charge: ${QUITS_API:-https://quits-flax.vercel.app}/status/$SIGN_TOKEN"
+  shot 51-self-charge
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$SIGN_TOKEN" "$APP" >/dev/null 2>&1
+  if ! wait_ocr 'Opens your wallet' 40; then bad "self sale: checkout offers a token" "${OCR_SEEN:0:160}"; shot 52-self-cannot-pay; return; fi
+  shot 52-self-checkout
+  if ! to_wallet; then bad "self sale" "the wallet's signing screen never opened"; return; fi
+  if ! tap 'id/btn_authorize"'; then bad "self sale" "no sign button"; return; fi
+  if ! wait_for 'id/btn_send_transaction_to_cluster"' 20; then bad "self sale" "no send screen"; shot 53-self-no-send; return; fi
+  tap 'id/btn_send_transaction_to_cluster"' >/dev/null 2>&1
+  local end=$(( SECONDS + 30 )) status='' i
+  while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
+  for i in $(seq 1 60); do
+    status=$(curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/$SIGN_TOKEN")
+    echo "$status" | grep -qE '"state":"(confirmed|short)"' && break
+    sleep 3
+  done
+  echo "         status: $status"
+  if ! echo "$status" | grep -q '"state":"confirmed"'; then bad "self sale confirmed on chain" "never read as confirmed"; shot 54-self-unconfirmed; return; fi
+  ok "self sale confirmed on chain: $(echo "$status" | grep -oE '"signature":"[^"]+"')"
+  if wait_ocr 'Paid in full|CUSTOMER COPY|SHOP COPY' 60; then
+    ok "the customer's receipt seals on the checkout"; sleep 2; shot 54-self-customer-receipt
+  else
+    bad "the customer's receipt" "${OCR_SEEN:0:160}"; shot 54-self-no-customer-receipt
+  fi
+  $ADB shell input keyevent KEYCODE_BACK; sleep 3
+  if wait_ocr 'CUSTOMER.S PAYMENT|Customer paid|New sale' 60; then
+    ok "the till's charge screen turns into the shop's receipt"; sleep 2; shot 55-self-shop-receipt
+  else
+    bad "the shop's receipt" "${OCR_SEEN:0:160}"; shot 55-self-no-shop-receipt
+  fi
+}
+
 echo
 echo "=== flows ==="
 
 if drive 'Connect with Seeker' authorize btn_authorize && wait_for "$CONNECTED" 20; then
   ok "connect binds an account"
+  if [ "${REAL_SALE:-}" = self ]; then
+    echo; echo "=== one real sale to itself ==="
+    self_sale
+    echo; echo "=== $PASS passed, $FAIL failed ==="
+    [ "$FAIL" -eq 0 ]; exit
+  fi
   if [ "${REAL_SALE:-}" = 1 ]; then
     echo; echo "=== one real sale ==="
     real_sale
@@ -366,19 +439,6 @@ echo "=== till and charge ==="
 # The charge screen's clock changes every second, so uiautomator never finds it idle and cannot
 # dump it. Read it as a customer would instead: decode the QR in a screenshot, then ask the live
 # server whether the code it carries is a genuine charge, waiting to be paid.
-QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
-qr_link() {
-  $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
-  zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
-}
-wait_qr() {  # [timeout_s]
-  local end=$(( SECONDS + ${1:-25} ))
-  while [ "$SECONDS" -lt "$end" ]; do QR_LINK=$(qr_link) && return 0; sleep 1; done
-  return 1
-}
-charge_waiting() {  # the server's verdict on the token in QR_LINK
-  curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/${QR_LINK##*/pay/}" | grep -q '"state":"waiting"'
-}
 # The customer's side of the same charge, opened from the code the till printed. The connected
 # Fake Wallet account holds nothing on mainnet, so the honest outcome is a refusal: the checkout
 # must read the charge, ask the server about this wallet's tokens, and say nothing here can pay.
