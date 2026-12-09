@@ -5,6 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { connectSub, useConnect } from '@/components/use-connect'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { RateStatus } from '@/features/till/rate'
 import { TillKeypad } from '@/features/till/till-keypad'
@@ -39,6 +40,7 @@ export function TillScreen() {
   const shopName = useShopName(account?.address)
   const rate = useNgnRate()
   const [entry, setEntry] = useState('')
+  const wallet = useConnect()
 
   const naira = entry === '' ? 0n : BigInt(entry)
   const live = rate.kind === 'live'
@@ -55,10 +57,10 @@ export function TillScreen() {
 
   const primary: Primary = !account
     ? {
-        label: 'Connect wallet',
-        sub: 'USDC from every sale lands here',
-        enabled: true,
-        onPress: () => router.push('/wallet'),
+        label: wallet.state === 'opening' ? 'Opening your wallet…' : 'Connect wallet',
+        sub: connectSub(wallet.state, 'USDC from every sale lands here'),
+        enabled: wallet.state !== 'opening',
+        onPress: () => void wallet.run(),
       }
     : shopName === null
       ? {
@@ -97,7 +99,7 @@ export function TillScreen() {
               ? `${shopName ? `Shop ${shopName}` : 'Name your shop'}, paid into ${account.address}`
               : 'Connect a wallet'
           }
-          onPress={() => router.push(account ? '/shop' : '/wallet')}
+          onPress={() => (account ? router.push('/shop') : void wallet.run())}
           style={[styles.chip, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
         >
           <View style={[styles.avatar, { backgroundColor: c.avatarBg }]}>

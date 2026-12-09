@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import {
   Keyboard,
+  Linking,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -19,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { connectSub, useConnect } from '@/components/use-connect'
 import { day, fonts, light, night } from '@/constants/theme'
 import { ShopHead } from '@/features/shop/shop-head'
 import { cleanShopName, saveShopName, SHOP_MAX_CHARS, useShopName } from '@/features/shop/shop-name'
@@ -36,6 +38,7 @@ export function ShopScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { account } = useSeekerWallet()
+  const wallet = useConnect()
   const saved = useShopName(account?.address)
   // Untouched, the field shows the saved name; the first keystroke makes it the merchant's draft.
   const [draft, setDraft] = useState<string | null>(null)
@@ -77,10 +80,10 @@ export function ShopScreen() {
 
   const primary: Primary = !account
     ? {
-        label: 'Connect wallet',
-        sub: 'The name belongs to the wallet paid',
-        enabled: true,
-        onPress: () => router.push('/wallet'),
+        label: wallet.state === 'opening' ? 'Opening your wallet…' : 'Connect wallet',
+        sub: connectSub(wallet.state, 'The name belongs to the wallet paid'),
+        enabled: wallet.state !== 'opening',
+        onPress: () => void wallet.run(),
       }
     : saving
       ? { label: 'Saving…', enabled: false }
@@ -174,7 +177,7 @@ export function ShopScreen() {
               Your wallet address stays beside the name, so a customer can check who they are paying. Sales land in{' '}
               <Text
                 accessibilityRole="link"
-                onPress={() => router.push('/wallet')}
+                onPress={() => void Linking.openURL(`https://explorer.solana.com/address/${account.address}`)}
                 style={{ color: c.ink, fontFamily: fonts.mono, fontSize: 13, textDecorationLine: 'underline' }}
               >
                 {short(account.address)}

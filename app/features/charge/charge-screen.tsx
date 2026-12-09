@@ -184,10 +184,10 @@ export function ChargeScreen() {
       : state.kind === 'failed'
         ? state.code === 'no_wallet'
           ? {
-              label: 'Connect wallet',
-              sub: 'USDC from every sale lands here',
+              label: 'Back to the till',
+              sub: 'Connect the wallet sales are paid into',
               enabled: true,
-              onPress: () => router.replace('/wallet'),
+              onPress: back,
             }
           : state.code === 'bad_entry' || state.code === 'bad_price'
             ? { label: 'Back to the till', enabled: true, onPress: back }
