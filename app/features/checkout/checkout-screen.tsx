@@ -536,6 +536,17 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
           </Pressable>
         )
       })}
+      {/* Prices, market checks and the naira values in refusals all come from Coingecko. */}
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(COINGECKO)}
+        hitSlop={8}
+        style={[styles.othersAttr, { borderTopColor: c.tileEdge }]}
+      >
+        <Text style={[styles.attr, { color: c.text3 }]}>
+          Prices and market checks: <Text style={styles.underline}>Data by Coingecko</Text>
+        </Text>
+      </Pressable>
     </View>
   )
 }
@@ -610,6 +621,7 @@ const styles = StyleSheet.create({
   unchecked: { marginTop: 14 },
   attr: { fontFamily: fonts.regular, fontSize: 12, marginTop: 4 },
   underline: { textDecorationLine: 'underline' },
+  othersAttr: { borderTopWidth: 1, paddingVertical: 10 },
   sentRow: { marginTop: 12, alignSelf: 'flex-start' },
   sentText: { fontFamily: fonts.mono, fontSize: 12 },
   others: { marginTop: 12, borderRadius: 24, borderWidth: 1, paddingHorizontal: 16 },

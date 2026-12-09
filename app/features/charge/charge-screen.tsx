@@ -227,7 +227,7 @@ export function ChargeScreen() {
             stamp={expired ? 'EXPIRED' : null}
             header={`SHOP GETS ${formatUsdc(state.charge.usdcMicro)} USDC`}
             caption={expired ? 'This code no longer works' : 'Scan with Quits or any Solana wallet'}
-            attribution={`At ₦${formatRate(state.charge.ngnPerUsdc)} per USDC · Data by Coingecko`}
+            attribution={`At ₦${formatRate(state.charge.ngnPerUsdc)} per USDC`}
           />
         ) : state.kind === 'failed' ? (
           <View style={[styles.failed, { backgroundColor: c.tileTop, borderColor: c.tileEdge }]}>

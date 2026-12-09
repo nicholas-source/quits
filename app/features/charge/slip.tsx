@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -17,6 +17,7 @@ const INK2 = '#3B3731'
 const INK3 = '#625B51'
 const STAMP = '#C8361C'
 const QR = 196
+const COINGECKO = 'https://www.coingecko.com/en/api'
 const TOOTH = 14
 
 /**
@@ -87,7 +88,12 @@ export function Slip({
             </View>
           </View>
           <Text style={styles.caption}>{caption}</Text>
-          <Text style={styles.attr}>{attribution}</Text>
+          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(COINGECKO)} hitSlop={8}>
+            <Text style={styles.attr}>
+              {`${attribution} · `}
+              <Text style={styles.attrLink}>Data by Coingecko</Text>
+            </Text>
+          </Pressable>
           <Animated.View pointerEvents="none" style={[styles.stamp, stampStyle]}>
             <Text style={styles.stampText}>{stampText ?? ''}</Text>
           </Animated.View>
@@ -140,6 +146,7 @@ const styles = StyleSheet.create({
   logoText: { fontFamily: fonts.semibold, fontSize: 18, color: '#F2ECE2' },
   caption: { fontFamily: fonts.medium, fontSize: 14, color: INK2, textAlign: 'center' },
   attr: { fontFamily: fonts.regular, fontSize: 12, color: INK3, textAlign: 'center', marginTop: 6 },
+  attrLink: { textDecorationLine: 'underline' },
   stamp: {
     position: 'absolute',
     top: '40%',
