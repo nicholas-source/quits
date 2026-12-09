@@ -1,0 +1,6 @@
+         (ui dump failed: ERROR: null root node returned by UiTestAutomationBridge. )
+  PASS   connect binds an account
+=== one real sale ===
+  PASS   real sale confirmed on chain: "signature":"4duo8zHfxPBjgxtZEKX1zFVVpSiyRwYLnS7caMeZ4GSxDkgEhhttauqhZHVRD2XaZiXKPJ4xwuejZ6Bnw7KYbjmi"
+  FAIL   the receipt -- no 'Paid in full' on screen: CUSTOMER COPY 16:12  *100  You paid Q@.0021 SOL  Rate 1,364.95 / USDC  Rate and market price: Data by Coingecko  SHOP COPY  #100 received  @.073263 USDC  read f
+=== 2 passed, 1 failed ===
