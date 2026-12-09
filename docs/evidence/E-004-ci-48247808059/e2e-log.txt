@@ -1,0 +1,39 @@
+=== preflight ===
+  app:    com.quits.pos
+  wallet: com.solana.mobilewalletadapter.fakewallet
+  baseline: disconnected
+
+=== flows ===
+  PASS   connect binds an account
+  PASS   balance is read
+         (ui dump failed: ERROR: null root node returned by UiTestAutomationBridge. )
+  PASS   sign message reports success
+         (ui dump failed: ERROR: null root node returned by UiTestAutomationBridge. )
+  PASS   sign in reports success
+  PASS   cluster switches to testnet
+  PASS   cluster switches back to mainnet
+  PASS   disconnect clears the account
+
+=== wallet-side failures ===
+         (ui dump failed: ERROR: null root node returned by UiTestAutomationBridge. )
+  PASS   declined authorization (text="Connection declined")
+         (ui dump failed: ERROR: null root node returned by UiTestAutomationBridge. )
+  PASS   wallet internal error (text="Something went wrong")
+  PASS   unsupported cluster (text="Something went wrong")
+  PASS   invalid payload (text="Something went wrong")
+
+=== till and charge ===
+  PASS   till prices ₦7,500 at the live rate
+  PASS   charge prints a Solana Pay QR the server accepts
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+  PASS   the price hold expires and voids the code
+
+=== 14 passed, 0 failed ===
