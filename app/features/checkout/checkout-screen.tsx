@@ -221,8 +221,10 @@ export function CheckoutScreen({ token }: { token: string }) {
       setPhase({
         kind: 'ledger',
         ledger,
+        // Seeker Connect reports a refusal and a wallet that signed but didn't submit with the same
+        // code (request-declined, seen with Fake Wallet), so the words must be true of both.
         note: declined
-          ? 'You declined in your wallet. Nothing was sent.'
+          ? 'Your wallet turned it down. Nothing was sent.'
           : 'Your wallet stopped with an error. Check it before trying again.',
       })
     }

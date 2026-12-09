@@ -13,7 +13,8 @@ on:
         default: false
 
 concurrency:
-  group: android-${{ github.ref }}
+  # A manual run (the real sale) never cancels, or is cancelled by, the push runs.
+  group: android-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
