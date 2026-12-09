@@ -183,9 +183,22 @@ ocr_text() {
   $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
   tesseract "$OCR_PNG" - 2>/dev/null | tr '\n' ' '
 }
+# Seeker Connect shows its own result card over the app, a moment after the wallet hands back.
+# Whenever one is up while the screen is watched, its words are kept and it is closed.
+CARD_RE='Request declined|in your Seeker Wallet|Something went wrong'
+CARD_SEEN=''
 wait_ocr() {  # <extended regex> [timeout_s]: the checkout's clock ticks, so it is read by OCR
   local end=$(( SECONDS + ${2:-30} ))
-  while [ "$SECONDS" -lt "$end" ]; do OCR_SEEN=$(ocr_text); echo "$OCR_SEEN" | grep -qE "$1" && return 0; sleep 2; done
+  while [ "$SECONDS" -lt "$end" ]; do
+    OCR_SEEN=$(ocr_text)
+    if echo "$OCR_SEEN" | grep -qE "$CARD_RE" && echo "$OCR_SEEN" | grep -q 'Close'; then
+      CARD_SEEN=$(echo "$OCR_SEEN" | grep -oE "$CARD_RE" | head -1)
+      echo "         (Seeker Connect card: $CARD_SEEN; closed)"
+      tap_button '^Close$' >/dev/null 2>&1; sleep 2; continue
+    fi
+    echo "$OCR_SEEN" | grep -qE "$1" && return 0
+    sleep 2
+  done
   return 1
 }
 tap_button() {  # taps the screen's primary button, found by the first word of its label (the lowest match)
@@ -195,14 +208,6 @@ tap_button() {  # taps the screen's primary button, found by the first word of i
   [ -z "$c" ] && return 1
   set -- $c
   $ADB shell input tap $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
-}
-close_card() {  # Seeker Connect's own result card, over the checkout: note what it said, then Close
-  CARD_SEEN=''
-  local txt; txt=$(ocr_text)
-  if echo "$txt" | grep -qE 'Request declined|Seeker Wallet|went wrong|Close' && echo "$txt" | grep -q 'Close'; then
-    CARD_SEEN=$(echo "$txt" | grep -oE 'Request declined|You declined the request[^.]*\.|Something went wrong[^.]*' | head -2 | tr '\n' ' ')
-    tap_button '^Close$' >/dev/null 2>&1; sleep 2
-  fi
 }
 new_checkout() {  # a fresh ₦100 charge from the live server, opened in the checkout
   local link
@@ -237,8 +242,6 @@ sign_round() {  # <label> <wallet steps…>: one payment attempt
   local end=$(( SECONDS + 15 ))
   while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
   if in_wallet; then $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; fi
-  sleep 2; close_card
-  [ -n "$CARD_SEEN" ] && echo "         (Seeker Connect card: $CARD_SEEN; closed)"
   return 0
 }
 
@@ -271,7 +274,6 @@ real_sale() {
     bad "real sale confirmed on chain" "the server never read it as confirmed"; shot 43-sale-unconfirmed; return
   fi
   ok "real sale confirmed on chain: $(echo "$status" | grep -oE '"signature":"[^"]+"')"
-  close_card; [ -n "$CARD_SEEN" ] && echo "         (Seeker Connect card: $CARD_SEEN; closed)"
   if wait_ocr 'Paid in full' 60; then
     ok "the checkout seals the receipt only after the USDC is read back"; sleep 2; shot 43-sale-receipt
   else
