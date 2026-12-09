@@ -148,7 +148,9 @@ injection_test() {  # <label> <wallet-button-id>
   ensure_disconnected || { bad "$label" "could not reach a disconnected baseline"; return; }
   snap; base=$(rn_err_id)
   drive 'Connect with Seeker' authorize "$btn" || { bad "$label" "flow did not execute"; return; }
-  snap
+  # Right after the hand-back the window can be mid-transition ("null root node"): read until the
+  # screen settles on the card, the connect button or an account, rather than trust one dump.
+  wait_for 'content-desc="Solana Mobile"\|text="SIGN IN AND CONNECT"\|Connected to fakewallet' 15 || snap
   shown=""
   if sc_card; then shown=$(sc_card_text); sc_close; snap; fi
   hasg "$CONNECTED"     && { bad "$label" "an account was bound despite $btn"; return; }
@@ -194,6 +196,14 @@ tap_button() {  # taps the screen's primary button, found by the first word of i
   set -- $c
   $ADB shell input tap $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
 }
+close_card() {  # Seeker Connect's own result card, over the checkout: note what it said, then Close
+  CARD_SEEN=''
+  local txt; txt=$(ocr_text)
+  if echo "$txt" | grep -qE 'Request declined|Seeker Wallet|went wrong|Close' && echo "$txt" | grep -q 'Close'; then
+    CARD_SEEN=$(echo "$txt" | grep -oE 'Request declined|You declined the request[^.]*\.|Something went wrong[^.]*' | head -2 | tr '\n' ' ')
+    tap_button '^Close$' >/dev/null 2>&1; sleep 2
+  fi
+}
 new_checkout() {  # a fresh ₦100 charge from the live server, opened in the checkout
   local link
   link=$(curl -s -m 20 -X POST "${QUITS_API:-https://quits-flax.vercel.app}/api/charge" -H 'content-type: application/json' \
@@ -227,6 +237,9 @@ sign_round() {  # <label> <wallet steps…>: one payment attempt
   local end=$(( SECONDS + 15 ))
   while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
   if in_wallet; then $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; fi
+  sleep 2; close_card
+  [ -n "$CARD_SEEN" ] && echo "         (Seeker Connect card: $CARD_SEEN; closed)"
+  return 0
 }
 
 # One real ₦100 sale, run only by hand (workflow_dispatch with real_sale). The burner pays the test
@@ -258,6 +271,7 @@ real_sale() {
     bad "real sale confirmed on chain" "the server never read it as confirmed"; shot 43-sale-unconfirmed; return
   fi
   ok "real sale confirmed on chain: $(echo "$status" | grep -oE '"signature":"[^"]+"')"
+  close_card; [ -n "$CARD_SEEN" ] && echo "         (Seeker Connect card: $CARD_SEEN; closed)"
   if wait_ocr 'Paid in full' 60; then
     ok "the checkout seals the receipt only after the USDC is read back"; sleep 2; shot 43-sale-receipt
   else
