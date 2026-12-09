@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
@@ -10,6 +10,7 @@ import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { RateStatus } from '@/features/till/rate'
 import { TillKeypad } from '@/features/till/till-keypad'
 import { useNgnRate } from '@/features/till/use-ngn-rate'
+import { formatSol, useShopAccount } from '@/features/shop/shop-account'
 import { useShopName } from '@/features/shop/shop-name'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { ellipsify } from '@/utils/ellipsify'
@@ -36,11 +37,32 @@ export function TillScreen() {
   const c = isDay ? day : night
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const { account, chain } = useSeekerWallet()
+  const { account, chain, signAndSendBuilt } = useSeekerWallet()
   const shopName = useShopName(account?.address)
   const rate = useNgnRate()
   const [entry, setEntry] = useState('')
   const wallet = useConnect()
+  const shopAccount = useShopAccount(account?.address)
+  // Opening the shop's USDC account: idle, in the wallet, sent (waiting for the chain), or refused.
+  const [opening, setOpening] = useState<'idle' | 'signing' | 'sent' | 'declined'>('idle')
+  const openAccount = async (transaction: Uint8Array) => {
+    setOpening('signing')
+    try {
+      await signAndSendBuilt(transaction)
+      setOpening('sent')
+    } catch {
+      setOpening('declined')
+    }
+  }
+  const sa = shopAccount.view
+  const accountOpen = sa.kind === 'ready' && sa.account.state === 'open'
+  // Once sent, read the chain again until the account shows up.
+  const waiting = opening === 'sent' && !accountOpen
+  useEffect(() => {
+    if (!waiting) return
+    const id = setInterval(shopAccount.refresh, 2_000)
+    return () => clearInterval(id)
+  }, [waiting, shopAccount.refresh])
 
   const naira = entry === '' ? 0n : BigInt(entry)
   const live = rate.kind === 'live'
@@ -69,20 +91,63 @@ export function TillScreen() {
           enabled: true,
           onPress: () => router.push('/shop'),
         }
-      : rate.kind === 'down'
-        ? { label: 'Can’t charge: no rate', sub: 'Coingecko is unreachable', enabled: false }
-        : rate.kind === 'stale'
-          ? { label: 'Can’t charge: old rate', sub: `The naira rate is ${rate.minutes} min old`, enabled: false }
-          : rate.kind === 'loading'
-            ? { label: 'Getting the rate…', enabled: false }
-            : naira === 0n
-              ? { label: 'Enter a price', sub: 'Customer pays with any Solana token', enabled: false }
-              : {
-                  label: `Charge ${formatNaira(naira)}`,
-                  sub: 'Customer pays with any Solana token',
-                  enabled: true,
-                  onPress: () => router.push({ pathname: '/charge', params: { naira: entry } }),
-                }
+      : !accountOpen
+        ? accountStep()
+        : rate.kind === 'down'
+          ? { label: 'Can’t charge: no rate', sub: 'Coingecko is unreachable', enabled: false }
+          : rate.kind === 'stale'
+            ? { label: 'Can’t charge: old rate', sub: `The naira rate is ${rate.minutes} min old`, enabled: false }
+            : rate.kind === 'loading'
+              ? { label: 'Getting the rate…', enabled: false }
+              : naira === 0n
+                ? { label: 'Enter a price', sub: 'Customer pays with any Solana token', enabled: false }
+                : {
+                    label: `Charge ${formatNaira(naira)}`,
+                    sub: 'Customer pays with any Solana token',
+                    enabled: true,
+                    onPress: () => router.push({ pathname: '/charge', params: { naira: entry } }),
+                  }
+
+  function accountStep(): Primary {
+    if (opening === 'signing')
+      return { label: 'Approve in your wallet', sub: 'Opening your USDC account', enabled: false }
+    if (opening === 'sent') return { label: 'Opening your USDC account…', sub: 'Waiting for Solana', enabled: false }
+    if (sa.kind === 'checking') return { label: 'Checking your USDC account…', enabled: false }
+    if (sa.kind === 'unreachable')
+      return {
+        label: 'Try again',
+        sub: 'Couldn’t check your USDC account',
+        enabled: true,
+        onPress: shopAccount.refresh,
+        icon: 'retry',
+      }
+    const a = sa.account
+    if (a.state === 'needed')
+      return {
+        label: 'Open your USDC account',
+        sub:
+          opening === 'declined'
+            ? 'Your wallet didn’t open it. Tap to try again'
+            : `One-time ${formatSol(a.rentLamports)} SOL deposit, so customers never pay it`,
+        enabled: true,
+        onPress: () => void openAccount(a.transaction),
+      }
+    if (a.state === 'needs_sol')
+      return {
+        label: 'Add SOL to open your USDC account',
+        sub: `Needs ${formatSol(a.needLamports)} SOL; this wallet has ${formatSol(a.lamports)}`,
+        enabled: true,
+        onPress: shopAccount.refresh,
+        icon: 'retry',
+      }
+    return {
+      label: 'Try again',
+      sub: 'Solana would reject opening your USDC account',
+      enabled: true,
+      onPress: shopAccount.refresh,
+      icon: 'retry',
+    }
+  }
 
   const grey = rate.kind === 'down' || rate.kind === 'stale'
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
