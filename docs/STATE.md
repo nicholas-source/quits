@@ -23,7 +23,7 @@ _Last verified: 2026-12-09 17:00 UTC_
 | What | Network or environment | Address / URL | Last checked |
 |---|---|---|---|
 | server (charge, pay, status, options, rate, health) | Vercel production, Root Directory `server` | https://quits-flax.vercel.app | 2026-12-09 |
-| Repo + CI | GitHub, private | https://github.com/nicholas-source/quits | 2026-12-09 |
+| Repo + CI | GitHub, public since 2026-12-09 | https://github.com/nicholas-source/quits | 2026-12-09 |
 
 ## Built but not verified on Android
 - The till's "Open your USDC account" step (the e2e wallet's account already exists)
