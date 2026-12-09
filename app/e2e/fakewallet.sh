@@ -58,8 +58,18 @@ rn_err_new() { local now; now=$(rn_err_id); [ -n "$now" ] && [ "$now" != "${1:-}
 ANR_SEEN=0
 dismiss_anr() {
   if hasg 'text="Wait"' && hasg "isn't responding\|isn&apos;t responding\|text=\"Close app\""; then
-    ANR_SEEN=$((ANR_SEEN+1)); echo "         (system 'not responding' dialog dismissed with Wait)"
-    tap 'text="Wait"' >/dev/null 2>&1; sleep 2; snap
+    ANR_SEEN=$((ANR_SEEN+1))
+    # The home screen (Quickstep) is never part of a flow: the app is opened by deep link. Waiting
+    # on it brings the dialog back over every screen (runs 48280419451, 48292665710), so it is
+    # closed, and Android restarts it. Anything else (the app, the wallet) is waited on.
+    if hasg 'Quickstep\|Launcher3\|Pixel Launcher'; then
+      echo "         (system 'not responding' dialog for the home screen: closed it)"
+      tap 'text="Close app"' >/dev/null 2>&1
+    else
+      echo "         (system 'not responding' dialog dismissed with Wait)"
+      tap 'text="Wait"' >/dev/null 2>&1
+    fi
+    sleep 2; snap
   fi
 }
 
