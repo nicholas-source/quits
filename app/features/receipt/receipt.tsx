@@ -61,6 +61,7 @@ export function Receipt({
   ngnPerUsdc,
   status,
   action,
+  side = 'customer',
 }: {
   c: Palette
   naira: bigint
@@ -71,7 +72,10 @@ export function Receipt({
   status: Confirmed
   /** The screen's one primary action: a new sale for the shop, done for the customer. */
   action: { label: string; sub: string; onPress: () => void }
+  /** Whose phone shows it: the wording follows the reader, the copies stay where they are. */
+  side?: 'customer' | 'shop'
 }) {
+  const shop = side === 'shop'
   const insets = useSafeAreaInsets()
   const reduce = useReducedMotion()
   const at = clockOf(status.confirmedAt)
@@ -114,13 +118,13 @@ export function Receipt({
           <Text style={[styles.title, { color: c.ink }]}>Paid in full</Text>
         </View>
         <Text style={[styles.sub, { color: c.text2 }]}>
-          {`Confirmed on Solana${at ? ` at ${at}` : ''}. The shop’s USDC was read back from the transaction.`}
+          {`Confirmed on Solana${at ? ` at ${at}` : ''}. ${shop ? 'Your' : 'The shop’s'} USDC was read back from the transaction.`}
         </Text>
 
         <View>
           <View style={[styles.sheet, styles.top]}>
             <View style={styles.rh}>
-              <Text style={styles.rhText}>CUSTOMER COPY</Text>
+              <Text style={styles.rhText}>{shop ? 'CUSTOMER’S PAYMENT' : 'CUSTOMER COPY'}</Text>
               {at ? <Text style={styles.rhText}>{at}</Text> : null}
             </View>
             <View style={styles.amountRow} accessible accessibilityLabel={`${formatNaira(naira)} paid`}>
@@ -130,7 +134,10 @@ export function Receipt({
               </Text>
             </View>
             {status.paid ? (
-              <Row k="You paid" v={`${formatToken(status.paid.amount, status.paid.decimals)} ${status.paid.symbol}`} />
+              <Row
+                k={shop ? 'Customer paid' : 'You paid'}
+                v={`${formatToken(status.paid.amount, status.paid.decimals)} ${status.paid.symbol}`}
+              />
             ) : null}
             {viaUsdc ? (
               <Row k="Market check" v="paid in USDC, no swap" />

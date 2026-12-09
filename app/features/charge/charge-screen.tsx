@@ -166,6 +166,7 @@ export function ChargeScreen() {
           ngnPerUsdc={settled.charge.ngnPerUsdc}
           status={settled.status}
           action={{ label: 'New sale', sub: 'Back to the till', onPress: () => router.replace('/') }}
+          side="shop"
         />
       </View>
     )
