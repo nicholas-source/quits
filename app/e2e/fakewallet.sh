@@ -235,6 +235,22 @@ echo "=== till and charge ==="
 # Needs the wallet connected (the flow above leaves it so) and the live rate from the server.
 # SHOTS, when set, is a folder for screenshots of each state.
 shot() { [ -n "${SHOTS:-}" ] && $ADB exec-out screencap -p > "$SHOTS/$1.png"; return 0; }
+# The charge screen's clock changes every second, so uiautomator never finds it idle and cannot
+# dump it. Read it as a customer would instead: decode the QR in a screenshot, then ask the live
+# server whether the code it carries is a genuine charge, waiting to be paid.
+QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
+qr_link() {
+  $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
+  zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,200}$'
+}
+wait_qr() {  # [timeout_s]
+  local end=$(( SECONDS + ${1:-25} ))
+  while [ "$SECONDS" -lt "$end" ]; do QR_LINK=$(qr_link) && return 0; sleep 1; done
+  return 1
+}
+charge_waiting() {  # the server's verdict on the token in QR_LINK
+  curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/${QR_LINK##*/pay/}" | grep -q '"state":"waiting"'
+}
 $ADB shell cmd uimode night yes >/dev/null 2>&1
 $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1
 sleep 4
@@ -242,8 +258,10 @@ for k in 7 5 00; do tap "content-desc=\"$k\"" >/dev/null 2>&1; sleep 0.5; done
 if wait_for 'text="Charge ₦7,500"' 20; then
   ok "till prices ₦7,500 at the live rate"; shot 10-till-night
   tap 'text="Charge ₦7,500"' >/dev/null 2>&1
-  if wait_for 'content-desc="Payment QR code"' 25 && hasg 'SHOP GETS'; then
-    ok "charge prints a Solana Pay QR"; sleep 1; shot 12-charge-night
+  if ! command -v zbarimg >/dev/null; then
+    bad "charge prints a Solana Pay QR" "zbarimg is not installed, so the QR cannot be read"; shot 12-charge-unread
+  elif wait_qr 25 && charge_waiting; then
+    ok "charge prints a Solana Pay QR the server accepts"; sleep 1; shot 12-charge-night
     $ADB shell cmd uimode night no >/dev/null 2>&1; sleep 3; shot 13-charge-day
     if wait_for 'text="price expired"' 140; then
       ok "the price hold expires and voids the code"; sleep 1; shot 14-charge-expired-day
@@ -252,7 +270,7 @@ if wait_for 'text="Charge ₦7,500"' 20; then
     fi
     tap 'text="Cancel"' >/dev/null 2>&1; sleep 2; shot 11-till-day
   else
-    snap; bad "charge prints a Solana Pay QR" "no QR; $(grep -oE 'text="No charge made"|text="[^"]*(Coingecko|server|wallet)[^"]*"' "$SNAP" | head -2 | tr '\n' ' ')"
+    snap; bad "charge prints a Solana Pay QR" "no QR the server accepts (read: ${QR_LINK:-none}); $(grep -oE 'text="No charge made"|text="[^"]*(Coingecko|server|wallet)[^"]*"' "$SNAP" | head -2 | tr '\n' ' ')"
     shot 12-charge-failed
   fi
 else
