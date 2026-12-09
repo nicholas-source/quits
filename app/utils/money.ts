@@ -71,6 +71,21 @@ export function formatToken(amount: bigint, decimals: number, places = 4): strin
   return frac ? `${int}.${frac}` : int
 }
 
+/**
+ * The most a payment can take, shown so it reads differently from the quote: "0.001206" next to
+ * "0.0012", at the first precision where the two differ (4 places at least, rounded up), and the margin over
+ * the quote as a percentage rounded up, "0.50%".
+ */
+export function formatBound(need: bigint, maxIn: bigint, decimals: number): { amount: string; pct: string } {
+  let places = Math.min(4, decimals)
+  while (places < decimals && formatToken(need, decimals, places) === formatToken(maxIn, decimals, places)) places++
+  const bps = need > 0n ? ((maxIn - need) * 10_000n + need - 1n) / need : 0n
+  // Rounded up, so the bound shown is never less than what the payment may take.
+  const unit = 10n ** BigInt(decimals - places)
+  const up = ((maxIn + unit - 1n) / unit) * unit
+  return { amount: formatToken(up, decimals, places), pct: `${bps / 100n}.${String(bps % 100n).padStart(2, '0')}%` }
+}
+
 /** A route's premium over the market, in basis points, as "0.31% above" (or "at market"). */
 export function formatPremium(bps: number): string {
   if (bps === 0) return 'at market'

@@ -3,6 +3,7 @@ import {
   formatNaira,
   formatPremium,
   formatRate,
+  formatBound,
   formatToken,
   formatUsdc,
   MAX_NAIRA_DIGITS,
@@ -133,5 +134,22 @@ describe('formatPremium', () => {
     expect(formatPremium(-12)).toBe('0.12% below')
     expect(formatPremium(250)).toBe('2.50% above')
     expect(formatPremium(0)).toBe('at market')
+  })
+})
+
+describe('formatBound', () => {
+  it('shows the bound at the first precision that differs from the quote', () => {
+    // 0.001200 SOL quoted, 0.001206 at most: four places would read 0.0012 for both.
+    expect(formatBound(1_200_000n, 1_206_000n, 9)).toEqual({ amount: '0.00121', pct: '0.50%' })
+  })
+  it('rounds the bound up, never down', () => {
+    expect(formatBound(1_200_000n, 1_214_900n, 9)).toEqual({ amount: '0.00122', pct: '1.25%' })
+  })
+  it('keeps four places when they already differ, and rounds the margin up', () => {
+    expect(formatBound(45_020_311n, 45_470_514n, 6)).toEqual({ amount: '45.4706', pct: '1.00%' })
+    expect(formatBound(1_000_000n, 1_000_001n, 6)).toEqual({ amount: '1.000001', pct: '0.01%' })
+  })
+  it('stops at the token decimals', () => {
+    expect(formatBound(100n, 101n, 2)).toEqual({ amount: '1.01', pct: '1.00%' })
   })
 })

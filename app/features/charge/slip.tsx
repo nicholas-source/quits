@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
@@ -9,16 +9,11 @@ import Animated, {
 } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { fonts } from '@/constants/theme'
+import { INK, INK2, INK3, PAPER, Paper, STAMP } from '@/features/charge/paper'
 import { qrMatrix, qrPath } from '@/features/charge/qr'
 
-const PAPER = '#F6F1E8'
-const INK = '#141210'
-const INK2 = '#3B3731'
-const INK3 = '#625B51'
-const STAMP = '#C8361C'
 const QR = 196
 const COINGECKO = 'https://www.coingecko.com/en/api'
-const TOOTH = 14
 
 /**
  * The paper slip the till prints: the QR for the customer, the USDC the shop gets, and the rate it
@@ -32,6 +27,7 @@ export function Slip({
   caption,
   dead,
   stamp: stampText,
+  isDay,
 }: {
   link: string
   header: string
@@ -40,13 +36,13 @@ export function Slip({
   /** The code can no longer be paid. */
   dead: boolean
   stamp: string | null
+  isDay: boolean
 }) {
   const reduce = useReducedMotion()
   const d = useMemo(() => {
     const m = qrMatrix(link)
     return { size: m.size, path: qrPath(m) }
   }, [link])
-  const [width, setWidth] = useState(0)
   const height = useSharedValue(0)
   const printed = useSharedValue(0)
   const stamp = useSharedValue(stampText ? 1 : 0)
@@ -68,14 +64,13 @@ export function Slip({
       <Animated.View
         style={paper}
         onLayout={(e) => {
-          setWidth(e.nativeEvent.layout.width)
           if (height.get() === 0) {
             height.set(e.nativeEvent.layout.height)
             printed.set(withTiming(1, { duration: reduce ? 150 : 420, easing: Easing.out(Easing.cubic) }))
           }
         }}
       >
-        <View style={styles.paper}>
+        <Paper isDay={isDay} style={styles.paper}>
           <Text style={styles.header} numberOfLines={1}>
             {header}
           </Text>
@@ -83,7 +78,7 @@ export function Slip({
             <Svg width={QR} height={QR} viewBox={`-2 -2 ${d.size + 4} ${d.size + 4}`}>
               <Path d={d.path} fill={INK} />
             </Svg>
-            <View style={styles.logo}>
+            <View style={[styles.logo, { borderColor: isDay ? PAPER.day : PAPER.night }]}>
               <Text style={styles.logoText}>Q</Text>
             </View>
           </View>
@@ -97,22 +92,7 @@ export function Slip({
           <Animated.View pointerEvents="none" style={[styles.stamp, stampStyle]}>
             <Text style={styles.stampText}>{stampText ?? ''}</Text>
           </Animated.View>
-        </View>
-        {width > 0 ? (
-          <Svg width={width} height={TOOTH / 2} viewBox={`0 0 ${width} ${TOOTH / 2}`}>
-            <Path
-              fill={PAPER}
-              d={
-                `M0 0` +
-                Array.from(
-                  { length: Math.ceil(width / TOOTH) },
-                  (_, i) => `L${i * TOOTH + TOOTH / 2} ${TOOTH / 2}L${Math.min(width, (i + 1) * TOOTH)} 0`,
-                ).join('') +
-                'Z'
-              }
-            />
-          </Svg>
-        ) : null}
+        </Paper>
       </Animated.View>
     </View>
   )
@@ -121,9 +101,6 @@ export function Slip({
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden', paddingBottom: 24, marginBottom: -24 },
   paper: {
-    backgroundColor: PAPER,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
     paddingHorizontal: 18,
     paddingTop: 16,
     paddingBottom: 14,
@@ -139,7 +116,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: INK,
     borderWidth: 6,
-    borderColor: PAPER,
     alignItems: 'center',
     justifyContent: 'center',
   },

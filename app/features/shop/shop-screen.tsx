@@ -45,14 +45,23 @@ export function ShopScreen() {
   const [focused, setFocused] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [keyboard, setKeyboard] = useState(false)
   const scroll = useRef<ScrollViewInstance>(null)
   const reduceMotion = useReducedMotion()
 
-  // With the keyboard up there is little room: keep the preview of what customers see in view.
+  // With the keyboard up there is little room: the note folds away and the preview of what
+  // customers see is scrolled into view once the screen has shrunk above the keyboard.
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollToEnd({ animated: !reduceMotion }))
-    return () => sub.remove()
-  }, [reduceMotion])
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
+  const keepPreviewInView = () => {
+    if (keyboard) scroll.current?.scrollToEnd({ animated: !reduceMotion })
+  }
 
   const text = draft ?? saved ?? ''
   const clean = cleanShopName(text)
@@ -127,8 +136,13 @@ export function ShopScreen() {
         </Pressable>
       </View>
 
-      <ScrollView ref={scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.label, { color: c.text3 }]}>{first ? 'BEFORE THE FIRST SALE' : 'YOUR SHOP'}</Text>
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        onLayout={keepPreviewInView}
+        onContentSizeChange={keepPreviewInView}
+      >
         <Text style={[styles.title, { color: c.ink }]}>What do customers call your shop?</Text>
 
         <TextInput
@@ -173,17 +187,19 @@ export function ShopScreen() {
             <View style={[styles.preview, { backgroundColor: c.tileTop, borderColor: c.tileEdge }]}>
               <ShopHead c={c} name={clean.ok ? clean.name : ''} merchant={account.address} />
             </View>
-            <Text style={[styles.note, { color: c.text2 }]}>
-              Your wallet address stays beside the name, so a customer can check who they are paying. Sales land in{' '}
-              <Text
-                accessibilityRole="link"
-                onPress={() => void Linking.openURL(`https://explorer.solana.com/address/${account.address}`)}
-                style={{ color: c.ink, fontFamily: fonts.mono, fontSize: 13, textDecorationLine: 'underline' }}
-              >
-                {short(account.address)}
+            {keyboard ? null : (
+              <Text style={[styles.note, { color: c.text2 }]}>
+                Your wallet address stays beside the name, so a customer can check who they are paying. Sales land in{' '}
+                <Text
+                  accessibilityRole="link"
+                  onPress={() => void Linking.openURL(`https://explorer.solana.com/address/${account.address}`)}
+                  style={{ color: c.ink, fontFamily: fonts.mono, fontSize: 13, textDecorationLine: 'underline' }}
+                >
+                  {short(account.address)}
+                </Text>
+                .
               </Text>
-              .
-            </Text>
+            )}
           </>
         ) : null}
       </ScrollView>
@@ -209,7 +225,7 @@ const styles = StyleSheet.create({
   },
   body: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5 },
-  title: { marginTop: 10, fontFamily: fonts.semibold, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
+  title: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
   field: {
     marginTop: 24,
     height: 64,

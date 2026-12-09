@@ -10,6 +10,7 @@ import Svg, { Path } from 'react-native-svg'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
+import { INK, INK2, INK3, Paper, PAPER_OK, Perforation, Stamp, WHY_BG, WHY_INK } from '@/features/charge/paper'
 import { fetchStatus, LATE_MS, PayStatus, POLL_MS } from '@/features/charge/status-client'
 import {
   CheckoutError,
@@ -24,19 +25,22 @@ import {
 } from '@/features/checkout/checkout-client'
 import { Receipt } from '@/features/receipt/receipt'
 import { ShopHead } from '@/features/shop/shop-head'
-import { formatNaira, formatPremium, formatToken, formatUsdc } from '@/utils/money'
+import { formatBound, formatNaira, formatPremium, formatToken, formatUsdc } from '@/utils/money'
 
 const COINGECKO = 'https://www.coingecko.com/en/api'
 
 type Phase =
   | { kind: 'loading' }
-  | { kind: 'ledger'; ledger: Ledger; note?: string }
+  | { kind: 'ledger'; ledger: Ledger; note?: Note }
   | { kind: 'failed'; code: CheckoutErrorCode | 'connect'; detail?: string }
   | { kind: 'preparing'; ledger: Ledger; line: Line }
   | { kind: 'refused'; ledger: Ledger; line: Line; message: string }
   | { kind: 'signing'; ledger: Ledger; line: Line }
   | { kind: 'sent'; ledger: Ledger; line: Line; signature: string; sentAt: number; slow: boolean }
   | { kind: 'settled'; ledger: Ledger; status: Extract<PayStatus, { state: 'confirmed' | 'short' }> }
+
+/** Why the customer is back at the ledger: a stamp word and the sentence under it. */
+type Note = { stamp: string; text: string }
 
 const DECLINED = new Set(['request-declined', 'cancelled', 'authorization-declined'])
 
@@ -128,7 +132,10 @@ export function CheckoutScreen({ token }: { token: string }) {
           setPhase({
             kind: 'ledger',
             ledger: sent.ledger,
-            note: 'That payment failed on Solana. Nothing reached the shop; only the network fee was spent.',
+            note: {
+              stamp: 'FAILED ON SOLANA',
+              text: 'Nothing reached the shop. Only the network fee was spent.',
+            },
           })
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
           return
@@ -235,8 +242,8 @@ export function CheckoutScreen({ token }: { token: string }) {
         // Seeker Connect reports a refusal and a wallet that signed but didn't submit with the same
         // code (request-declined, seen with Fake Wallet), so the words must be true of both.
         note: declined
-          ? 'Your wallet turned it down. Nothing was sent.'
-          : 'Your wallet stopped with an error. Check it before trying again.',
+          ? { stamp: 'NOT SENT', text: 'Your wallet turned it down. Nothing was sent.' }
+          : { stamp: 'WALLET ERROR', text: 'Your wallet stopped with an error. Check it before trying again.' },
       })
     }
   }
@@ -251,19 +258,13 @@ export function CheckoutScreen({ token }: { token: string }) {
       onPress: doConnect,
     }
   } else if (expired) {
-    primary = {
-      label: 'Price expired',
-      sub: 'Ask the shop for a new code',
-      enabled: true,
-      onPress: back,
-      icon: 'retry',
-    }
+    primary = { label: 'Back', sub: 'Ask the shop for a new code', enabled: true, onPress: back, icon: 'back' }
   } else if (phase.kind === 'failed') {
     primary =
       phase.code === 'connect'
         ? { label: 'Connect wallet', sub: 'See which of your tokens can pay', enabled: true, onPress: doConnect }
         : phase.code === 'already_paid' || phase.code === 'forged' || phase.code === 'malformed'
-          ? { label: 'Back', enabled: true, onPress: back }
+          ? { label: 'Back', enabled: true, onPress: back, icon: 'back' }
           : { label: 'Try again', enabled: true, onPress: retry, icon: 'retry' }
   } else if (phase.kind === 'loading') {
     primary = { label: 'Checking your tokens…', sub: 'Coingecko prices, Jupiter routes', enabled: false }
@@ -279,14 +280,15 @@ export function CheckoutScreen({ token }: { token: string }) {
           sub: 'Leave now and check the transaction on Explorer',
           enabled: true,
           onPress: back,
+          icon: 'back',
         }
       : { label: 'Sent. Confirming…', sub: 'The shop’s USDC is read back from the chain', enabled: false }
   } else if (phase.kind === 'settled') {
-    primary = { label: 'Back', sub: 'This sale is not complete', enabled: true, onPress: back }
+    primary = { label: 'Back', sub: 'This sale is not complete', enabled: true, onPress: back, icon: 'back' }
   } else if (phase.kind === 'refused') {
     primary = { label: 'Choose another token', enabled: true, onPress: retry, icon: 'retry' }
   } else if (!chosen) {
-    primary = { label: 'Nothing here can pay', sub: 'Every token is shown with the reason', enabled: false }
+    primary = { label: 'Back', sub: 'Nothing left your wallet', enabled: true, onPress: back, icon: 'back' }
   } else {
     const amount = chosen.verdict.ok
       ? `${formatToken(chosen.verdict.need, chosen.decimals)} ${chosen.symbol}`
@@ -336,7 +338,12 @@ export function CheckoutScreen({ token }: { token: string }) {
             text={phase.code === 'connect' ? (phase.detail ?? '') : checkoutErrorText(phase.code)}
           />
         ) : expired ? (
-          <Notice c={c} title="Price expired" text="This price no longer holds. Ask the shop to charge again." />
+          <PaperNotice
+            isDay={isDay}
+            stamp="EXPIRED"
+            title="This price no longer holds"
+            text="The shop can charge again with a fresh Coingecko rate."
+          />
         ) : phase.kind === 'settled' && phase.status.state === 'short' ? (
           <Notice
             c={c}
@@ -346,13 +353,10 @@ export function CheckoutScreen({ token }: { token: string }) {
         ) : !account ? null : phase.kind === 'loading' ? (
           <Skeleton c={c} />
         ) : phase.kind === 'refused' ? (
-          <NotTaken c={c} line={phase.line} message={phase.message} />
+          <NotTaken isDay={isDay} line={phase.line} message={phase.message} />
         ) : chosen ? (
           <>
-            {phase.kind === 'ledger' && phase.note ? (
-              <Text style={[styles.note, { color: c.no }]}>{phase.note}</Text>
-            ) : null}
-            <Chosen c={c} line={chosen} />
+            <PaySlip isDay={isDay} line={chosen} note={phase.kind === 'ledger' ? phase.note : undefined} />
             {phase.kind === 'sent' ? (
               <Pressable
                 accessibilityRole="link"
@@ -371,13 +375,14 @@ export function CheckoutScreen({ token }: { token: string }) {
           </>
         ) : phase.kind === 'ledger' ? (
           <>
-            <Notice
-              c={c}
+            <PaperNotice
+              isDay={isDay}
+              stamp="NOT TAKEN"
               title="Nothing here can pay"
               text={
                 lines.length === 0
                   ? 'This wallet holds no token Quits can price. Nothing will leave it.'
-                  : 'None of your tokens can pay this sale. Each one says why.'
+                  : 'None of your tokens can pay this sale. Each one says why below.'
               }
             />
             <Others c={c} lines={lines} onPick={setPick} />
@@ -418,54 +423,63 @@ function Foot({ c, primary }: { c: Palette; primary: Primary }) {
   )
 }
 
-function TokenMark({ c, line, size }: { c: Palette; line: Line; size: number }) {
+/** A token's logo, or its first letter. `c` puts it on a screen tile; without it, it sits on paper. */
+function TokenMark({ line, size, c }: { line: Line; size: number; c?: Palette }) {
   const round = { width: size, height: size, borderRadius: size / 2 }
+  const bg = c ? { backgroundColor: c.tileEdge } : styles.markBg
   return line.image ? (
-    <Image source={{ uri: line.image }} style={[round, { backgroundColor: c.tileEdge }]} accessible={false} />
+    <Image source={{ uri: line.image }} style={[round, bg]} accessible={false} />
   ) : (
-    <View style={[round, styles.markFallback, { backgroundColor: c.tileEdge }]}>
-      <Text style={[styles.markText, { color: c.ink }]}>{line.symbol.slice(0, 1)}</Text>
+    <View style={[round, bg, styles.markFallback]}>
+      <Text style={[styles.markText, c && { color: c.ink }]}>{line.symbol.slice(0, 1)}</Text>
     </View>
   )
 }
 
-function Chosen({ c, line }: { c: Palette; line: Line }) {
+/**
+ * The customer's slip: the same paper the till printed, now showing what leaves their wallet. The
+ * price, the most it can take, and the Coingecko check, split by a perforation. A note from the
+ * last attempt (declined, failed on Solana) is stamped across its head.
+ */
+function PaySlip({ isDay, line, note }: { isDay: boolean; line: Line; note?: Note }) {
   const v = line.verdict
+  const bound = v.ok && v.maxIn > v.need ? formatBound(v.need, v.maxIn, line.decimals) : null
   return (
-    <View style={[styles.sel, { backgroundColor: c.tileTop, borderColor: c.ember }]}>
-      <View style={styles.tokRow}>
-        <TokenMark c={c} line={line} size={32} />
-        <View style={styles.shrink}>
-          <Text style={[styles.tokSym, { color: c.ink }]}>{line.symbol}</Text>
-          <Text
-            style={[styles.tokHeld, { color: c.text2 }]}
-          >{`You hold ${formatToken(line.held, line.decimals)}`}</Text>
+    <Paper isDay={isDay} style={styles.slip}>
+      {note ? (
+        <View style={styles.noteRow} accessible accessibilityLabel={`${note.stamp}. ${note.text}`}>
+          <Stamp text={note.stamp} tilt={-3} />
+          <Text style={styles.noteText}>{note.text}</Text>
         </View>
+      ) : null}
+      <View style={styles.slipHead}>
+        <Text style={styles.slipLabel}>{`PAYING WITH ${line.symbol}`}</Text>
+        <TokenMark line={line} size={28} />
       </View>
+      <Text style={styles.slipHeld}>{`You hold ${formatToken(line.held, line.decimals)}`}</Text>
       {v.ok ? (
         <>
           <View style={styles.payRow}>
-            <Text style={[styles.pay, { color: c.ink }]} numberOfLines={1}>
+            <Text style={styles.pay} numberOfLines={1} adjustsFontSizeToFit>
               {formatToken(v.need, line.decimals)}
             </Text>
-            <Text style={[styles.payUnit, { color: c.text2 }]}>{line.symbol}</Text>
+            <Text style={styles.payUnit}>{line.symbol}</Text>
           </View>
-          {v.maxIn > v.need && (
-            <Text style={[styles.atMost, { color: c.text3 }]}>
-              {`At most ${formatToken(v.maxIn, line.decimals)} if the price moves while you sign`}
+          {bound ? (
+            <Text style={styles.atMost}>
+              {`At most ${bound.amount} (${bound.pct} more) if the price moves while you sign`}
             </Text>
-          )}
-          <View style={[styles.fair, { borderTopColor: c.tileEdge }]}>
-            <View style={[styles.okDot, { backgroundColor: c.ok }]}>
+          ) : null}
+          <Perforation />
+          <View style={styles.fair}>
+            <View style={styles.okDot}>
               <Svg width={12} height={12} viewBox="0 0 12 12">
-                <Path d="M2.5 6.2 5 8.6l4.6-5" stroke={c.bg} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+                <Path d="M2.5 6.2 5 8.6l4.6-5" stroke="#FFFCF7" strokeWidth={1.8} fill="none" strokeLinecap="round" />
               </Svg>
             </View>
             <View style={styles.shrink}>
-              <Text style={[styles.fairText, { color: c.text2 }]}>
-                <Text style={{ color: c.ink, fontFamily: fonts.semibold }}>
-                  {line.symbol === 'USDC' ? 'Straight in USDC.' : 'Fair price.'}
-                </Text>
+              <Text style={styles.fairText}>
+                <Text style={styles.fairLead}>{line.symbol === 'USDC' ? 'Straight in USDC.' : 'Fair price.'}</Text>
                 {line.symbol === 'USDC'
                   ? ' No swap needed.'
                   : v.premiumBps === 0
@@ -473,7 +487,7 @@ function Chosen({ c, line }: { c: Palette; line: Line }) {
                     : ` ${formatPremium(v.premiumBps)} the Coingecko market.`}
               </Text>
               <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(COINGECKO)} hitSlop={8}>
-                <Text style={[styles.attr, { color: c.text3 }]}>
+                <Text style={styles.slipAttr}>
                   {line.symbol === 'USDC' ? '' : 'Route by Jupiter · '}
                   <Text style={styles.underline}>Data by Coingecko</Text>
                 </Text>
@@ -482,11 +496,14 @@ function Chosen({ c, line }: { c: Palette; line: Line }) {
           </View>
         </>
       ) : (
-        <Text style={[styles.fairText, styles.unchecked, { color: c.text2 }]}>
-          Quits will find a route and check it against the Coingecko market before your wallet opens.
-        </Text>
+        <>
+          <Perforation />
+          <Text style={[styles.fairText, styles.unchecked]}>
+            Quits will find a route and check it against the Coingecko market before your wallet opens.
+          </Text>
+        </>
       )}
-    </View>
+    </Paper>
   )
 }
 
@@ -520,7 +537,7 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
               pressed && { opacity: 0.7 },
             ]}
           >
-            <TokenMark c={c} line={l} size={28} />
+            <TokenMark line={l} size={28} c={c} />
             <View style={styles.shrink}>
               <Text style={[styles.oSym, { color: can ? c.ink : c.text2 }]}>{l.symbol}</Text>
               <Text
@@ -530,9 +547,15 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
                 {sub}
               </Text>
             </View>
-            <Text style={[styles.oRight, { color: v.ok ? c.ink : c.text3 }]}>
-              {v.ok ? formatToken(v.need, l.decimals) : can ? '›' : '✕'}
-            </Text>
+            {v.ok ? (
+              <Text style={[styles.oRight, { color: c.ink }]}>{formatToken(v.need, l.decimals)}</Text>
+            ) : can ? (
+              <Svg width={16} height={16} viewBox="0 0 16 16" accessible={false}>
+                <Path d="M6 3.5 10.5 8 6 12.5" stroke={c.text2} strokeWidth={1.6} fill="none" strokeLinecap="round" />
+              </Svg>
+            ) : (
+              <Stamp text="NOT TAKEN" tilt={-4} />
+            )}
           </Pressable>
         )
       })}
@@ -551,21 +574,30 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
   )
 }
 
-/** A token refused at signing time: the slip's NOT TAKEN stamp, the reason, and the reassurance. */
-function NotTaken({ c, line, message }: { c: Palette; line: Line; message: string }) {
+/** A token refused at signing time: the slip takes the NOT TAKEN stamp, the reason, and the reassurance. */
+function NotTaken({ isDay, line, message }: { isDay: boolean; line: Line; message: string }) {
   return (
-    <View style={styles.paper}>
-      <View style={styles.paperHead}>
-        <Text style={styles.paperLabel}>{`PAYING WITH ${line.symbol}`}</Text>
-        <View style={styles.stamp}>
-          <Text style={styles.stampText}>NOT TAKEN</Text>
-        </View>
+    <Paper isDay={isDay} style={styles.slip}>
+      <View style={styles.slipHead}>
+        <Text style={styles.slipLabel}>{`PAYING WITH ${line.symbol}`}</Text>
+        <Stamp text="NOT TAKEN" size="large" tilt={6} />
       </View>
       <View style={styles.why}>
         <Text style={styles.whyText}>{message}</Text>
       </View>
-      <Text style={[styles.safe, { color: '#1A7446' }]}>Your wallet is untouched. Nothing was signed or sent.</Text>
-    </View>
+      <Text style={styles.safe}>Your wallet is untouched. Nothing was signed or sent.</Text>
+    </Paper>
+  )
+}
+
+/** A dead end on paper: the slip stamped (EXPIRED, NOT TAKEN), what happened, and what holds. */
+function PaperNotice({ isDay, stamp, title, text }: { isDay: boolean; stamp: string; title: string; text: string }) {
+  return (
+    <Paper isDay={isDay} style={styles.slip}>
+      <Stamp text={stamp} size="large" tilt={-5} />
+      <Text style={styles.noticeHead}>{title}</Text>
+      <Text style={styles.noticeBody}>{text}</Text>
+    </Paper>
   )
 }
 
@@ -592,9 +624,6 @@ function Skeleton({ c }: { c: Palette }) {
   )
 }
 
-const PAPER = '#F6F1E8'
-const STAMP = '#C8361C'
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   light: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 },
@@ -605,19 +634,30 @@ const styles = StyleSheet.create({
   cur: { fontFamily: fonts.light, fontSize: 32, marginTop: 8, marginRight: 2 },
   amount: { fontFamily: fonts.medium, letterSpacing: -3, includeFontPadding: false, flexShrink: 1 },
   promise: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginTop: 8 },
-  note: { fontFamily: fonts.medium, fontSize: 14, marginTop: 16 },
   sel: { marginTop: 20, padding: 18, borderRadius: 28, borderWidth: 1.5 },
   skeleton: { borderWidth: 1, minHeight: 120, justifyContent: 'center' },
-  tokRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tokSym: { fontFamily: fonts.semibold, fontSize: 15 },
-  tokHeld: { fontFamily: fonts.regular, fontSize: 12, marginTop: 1 },
-  payRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 16, gap: 8 },
-  pay: { fontFamily: fonts.medium, fontSize: 46, letterSpacing: -2.2, flexShrink: 1 },
-  payUnit: { fontFamily: fonts.medium, fontSize: 20 },
-  atMost: { fontFamily: fonts.regular, fontSize: 12, marginTop: 4 },
-  fair: { flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: 1 },
-  okDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  fairText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19 },
+  slip: { marginTop: 20, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 16 },
+  noteRow: { gap: 8, paddingBottom: 14, marginBottom: 14, borderBottomWidth: 1, borderBottomColor: WHY_BG },
+  noteText: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: WHY_INK },
+  slipHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 28 },
+  slipLabel: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.4, color: INK3 },
+  slipHeld: { fontFamily: fonts.regular, fontSize: 12, color: INK3, marginTop: 2 },
+  payRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 12, gap: 8 },
+  pay: { fontFamily: fonts.medium, fontSize: 46, letterSpacing: -2.2, flexShrink: 1, color: INK },
+  payUnit: { fontFamily: fonts.medium, fontSize: 20, color: INK2 },
+  atMost: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, marginTop: 4, color: INK3 },
+  fair: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  okDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PAPER_OK,
+  },
+  fairText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: INK2 },
+  fairLead: { fontFamily: fonts.semibold, color: INK },
+  slipAttr: { fontFamily: fonts.regular, fontSize: 12, marginTop: 4, color: INK3 },
   unchecked: { marginTop: 14 },
   attr: { fontFamily: fonts.regular, fontSize: 12, marginTop: 4 },
   underline: { textDecorationLine: 'underline' },
@@ -629,23 +669,14 @@ const styles = StyleSheet.create({
   oSym: { fontFamily: fonts.semibold, fontSize: 14 },
   oSub: { fontFamily: fonts.regular, fontSize: 12, marginTop: 2, lineHeight: 16 },
   oRight: { fontFamily: fonts.mono, fontSize: 13 },
+  markBg: { backgroundColor: 'rgba(20,18,15,0.08)' },
   markFallback: { alignItems: 'center', justifyContent: 'center' },
-  markText: { fontFamily: fonts.semibold, fontSize: 13 },
-  paper: { marginTop: 20, backgroundColor: PAPER, borderRadius: 22, padding: 18 },
-  paperHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  paperLabel: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.2, color: '#625B51' },
-  stamp: {
-    borderWidth: 2.5,
-    borderColor: STAMP,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    transform: [{ rotate: '6deg' }],
-  },
-  stampText: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 2, color: STAMP },
-  why: { marginTop: 14, borderRadius: 14, padding: 14, backgroundColor: '#F6DED6' },
-  whyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: '#9E2A17' },
-  safe: { fontFamily: fonts.medium, fontSize: 14, marginTop: 12 },
+  markText: { fontFamily: fonts.semibold, fontSize: 13, color: INK },
+  why: { marginTop: 14, borderRadius: 14, padding: 14, backgroundColor: WHY_BG },
+  whyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: WHY_INK },
+  safe: { fontFamily: fonts.medium, fontSize: 14, marginTop: 12, color: PAPER_OK },
+  noticeHead: { fontFamily: fonts.semibold, fontSize: 17, color: INK, marginTop: 14 },
+  noticeBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: INK2, marginTop: 6 },
   notice: { marginTop: 20, borderRadius: 24, borderWidth: 1, padding: 20, gap: 8 },
   noticeTitle: { fontFamily: fonts.semibold, fontSize: 17 },
   noticeText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },

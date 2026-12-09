@@ -7,11 +7,13 @@ export type Primary = {
   sub?: string
   enabled: boolean
   onPress?: () => void
-  /** The glyph in the square: forward (default) or retry. */
-  icon?: 'arrow' | 'retry'
+  /** The glyph in the square: forward (default), retry, or back. */
+  icon?: 'arrow' | 'retry' | 'back'
 }
 
-const GLYPH = { arrow: 'M4 10h12m-5-5 5 5-5 5', retry: 'M16 10a6 6 0 1 1-1.8-4.3M16 4v3.4h-3.4' }
+const GLYPH = { arrow: 'M4 10h12m-5-5 5 5-5 5', retry: 'M16 10a6 6 0 1 1-1.8-4.3M16 4v3.4h-3.4',
+  back: 'M16 10H4m5-5-5 5 5 5',
+}
 
 /** The one primary action on a screen: 74 dp, label and reason, an arrow square when it can act. */
 export function PrimaryButton({ c, primary }: { c: Palette; primary: Primary }) {

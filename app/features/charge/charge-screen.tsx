@@ -226,6 +226,7 @@ export function ChargeScreen() {
             link={state.charge.link}
             dead={expired}
             stamp={expired ? 'EXPIRED' : null}
+            isDay={isDay}
             header={`SHOP GETS ${formatUsdc(state.charge.usdcMicro)} USDC`}
             caption={expired ? 'This code no longer works' : 'Scan with Quits or any Solana wallet'}
             attribution={`At ₦${formatRate(state.charge.ngnPerUsdc)} per USDC`}

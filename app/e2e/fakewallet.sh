@@ -514,7 +514,7 @@ checkout_test() {  # <charge token>
       sleep 2
     done
   fi
-  if ! wait_for 'text="Price expired"' 170; then
+  if ! wait_for 'text="EXPIRED"' 170; then
     bad "checkout reads the charge" "no checkout state could be read before the price expired"
     shot 16-checkout-unread; $ADB shell input keyevent KEYCODE_BACK; sleep 2; return
   fi
