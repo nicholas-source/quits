@@ -26,6 +26,8 @@ _Last verified: 2026-12-09 17:00 UTC_
 | Repo + CI | GitHub, private | https://github.com/nicholas-source/quits | 2026-12-09 |
 
 ## Built but not verified on Android
+- The till's "Open your USDC account" step (the e2e wallet's account already exists)
+- A sent payment failing on chain, and the slow-confirmation exit on the checkout
 - Scanner reading a real QR through the camera (the e2e checks permission, torch and close only)
 
 ## Claims not yet verified
