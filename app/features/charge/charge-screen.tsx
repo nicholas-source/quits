@@ -78,11 +78,21 @@ export function ChargeScreen() {
   const current = state.kind === 'ready' ? state : null
   const short = settled?.status.state === 'short'
   const ready = current !== null && !settled
+  // The clock shows whole seconds, so wake once a second, just as the shown second changes: the
+  // screen then sits still between ticks (cheaper, and lets accessibility tools read it).
+  const deadline = current?.deadline
   useEffect(() => {
-    if (!ready) return
-    const id = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(id)
-  }, [ready])
+    if (!ready || deadline === undefined) return
+    let id: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const t = Date.now()
+      setNow(t)
+      const left = deadline - t
+      id = setTimeout(tick, left > 0 ? (left % 1000 || 1000) + 5 : 1000)
+    }
+    id = setTimeout(tick, 0)
+    return () => clearTimeout(id)
+  }, [ready, deadline])
 
   // Ask the chain every few seconds whether this sale was paid: the live charge, plus any earlier
   // charge whose customer may have signed just before its price ran out.

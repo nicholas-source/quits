@@ -31,9 +31,16 @@ FW=com.solana.mobilewalletadapter.fakewallet
 SNAP="${TMPDIR:-/tmp}/e2e-uisnap.xml"
 PASS=0; FAIL=0; FAILED=()
 
+# A failed dump must not leave the last screen behind: the old file is removed first, and a
+# failure (e.g. "could not get idle state" on a screen that never stops changing) is logged.
 snap() {
-  $ADB shell uiautomator dump /sdcard/e2e-ui.xml >/dev/null 2>&1
-  $ADB shell cat /sdcard/e2e-ui.xml 2>/dev/null | tr '<' '\n<' > "$SNAP"
+  local out
+  $ADB shell rm -f /sdcard/e2e-ui.xml >/dev/null 2>&1
+  out=$($ADB shell uiautomator dump /sdcard/e2e-ui.xml 2>&1)
+  if ! $ADB shell cat /sdcard/e2e-ui.xml 2>/dev/null | tr '<' '\n<' > "$SNAP" || [ ! -s "$SNAP" ]; then
+    echo "         (ui dump failed: $(echo "$out" | tr '\n' ' ' | cut -c1-120))"
+    : > "$SNAP"
+  fi
 }
 hasg()      { grep -q -- "$1" "$SNAP"; }
 in_wallet() { $ADB shell dumpsys activity activities 2>/dev/null \
