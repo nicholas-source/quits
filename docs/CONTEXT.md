@@ -63,3 +63,13 @@ touching an integration.
 - `solana-rpc.publicnode.com` answers plain calls but refuses `getTokenAccountsByOwner` with 403 "Indexed requests require a personal token".
 - So `SOLANA_RPC_URL` (Helius or similar) must be set in Vercel before /pay works live. Until then the route answers 502 `rpc_unavailable` with the reason; it never builds a transaction it couldn't check.
 - Keyless Coingecko `/simple/token_price/solana` takes **one** contract address per call and returned 429 on the 4th call within a minute. BONK's price arrives in exponent form (`1.8995e-06`): `lib/fairness.ts` converts it exactly.
+
+## Traps found 2026-12-09
+- **Seeker Connect 0.2.0 crashes on a pushed screen:** Fabric measures its ComposeView before it is attached, and Compose throws "Cannot locate windowRecomposer". Fixed by the patch in D-011; a clean `npm ci` must print that the patch applied.
+- **`uiautomator dump` fails ("could not get idle state") on any screen that changes every second**, such as the charge countdown. The e2e reads that screen from a screenshot with `zbarimg` (installed in CI from `zbar-tools`) instead.
+- **The CI emulator sometimes throws launcher ANR dialogs** (`com.android.launcher3`). The e2e dismisses them; a run with a dozen of them is an emulator flake, so re-run the failed job before debugging.
+- **`/api/charge` wants `naira` as a string** (`"7500"`), or it answers `bad_price`.
+- **Vercel:** the project's Root Directory is `server`, so CLI deploys run from the repo root (with `.vercel/` copied there, gitignored). Running `vercel deploy` from `server/` fails with "server/server does not exist".
+- **`/api/rate` sends no CORS header**, so the till shows "no rate" in a browser render. Android isn't affected.
+- **expo-camera 58.0.14** (SDK 58's version): `CameraView` with `barcodeScannerSettings={{barcodeTypes:['qr']}}`, `onBarcodeScanned`, `active`, `enableTorch`, `onMountError`; `useCameraPermissions()` returns `[status, request]`. The config plugin takes `cameraPermission`, `microphonePermission: false`, `recordAudioAndroid: false`.
+- **The VPN doesn't explain slow server calls:** with it on, the connect alone took 1.5–4 s. Keep it on for npm installs only.

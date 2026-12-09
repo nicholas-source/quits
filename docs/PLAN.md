@@ -7,8 +7,8 @@ Kill gate (D-001): a debug APK that connects and signs through Mobile Wallet Ada
 
 | # | Milestone | When | Exit criteria (a stranger could check these) | Due | Status |
 |---|---|---|---|---|---|
-| M0 | Rigged | 10% | D-001 recorded; settlement spike passed (E-001); repo + CI on GitHub; server hello-world deployed to Vercel production; design direction locked before any UI code | 2026-12-09 10:06 UTC | in progress |
-| M1 | Walking skeleton | 40% | APK built in CI; on the emulator the app connects through MWA, gets a real quote from the deployed server (Coingecko fiat rate + Jupiter route), and the customer signs a devnet transaction; the receipt component renders real data, chosen from three variants | 2026-12-11 14:44 UTC | |
+| M0 | Rigged | 10% | D-001 recorded; settlement spike passed (E-001); repo + CI on GitHub; server hello-world deployed to Vercel production; design direction locked before any UI code | 2026-12-09 10:06 UTC | done 2026-12-09 (E-004) |
+| M1 | Walking skeleton | 40% | APK built in CI; on the emulator the app connects through MWA, gets a real quote from the deployed server (Coingecko fiat rate + Jupiter route), and the customer signs a devnet transaction; the receipt component renders real data, chosen from three variants | 2026-12-11 14:44 UTC | in progress |
 | M2 | Core claim | 65% | A mainnet sale end to end: customer pays in a long-tail token, merchant's USDC balance rises by the exact price, receipt stamped QUITS with the Solscan link; a refused token shows NOT TAKEN with Coingecko's numbers | 2026-12-13 10:35 UTC | |
 | M3 | UI pass | 75% | design critique and polish findings fixed; motion pass done; screens checked at 360 and 412 dp; first screen holds up beside the best apps in the category | 2026-12-14 04:08 UTC | |
 | M4 | Proof surface | freeze | README proof section; every claim verified in docs/EVIDENCE.md; signed release APK on a GitHub release; demo video rendered from real captures; benchmark run | 2026-12-14 12:54 UTC | |
@@ -17,17 +17,26 @@ Kill gate (D-001): a debug APK that connects and signs through Mobile Wallet Ada
 ## Work items (sprint profile)
 ### M0 · Rigged
 - [x] Settlement spike: one mainnet-simulated tx delivers exact USDC to a fresh merchant account for SOL, BONK, WIF and JUP; done when E-001 is recorded
-- [ ] App dependencies install; done when `npx tsc --noEmit` passes in `app/` (blocked by a network fault on large npm downloads, 2026-12-08)
-- [ ] Private repo `nicholas-source/quits` with CI running the app and server gates; done when the first CI run is green
-- [ ] `server/` deployed to Vercel production with `/api/health` returning the Coingecko ping; done when the URL answers from outside
-- [ ] Design direction: three concepts from the product's world, references captured, one chosen by screenshot; done when recorded as a decision
-- [ ] Fake Wallet + emulator workflow in GitHub Actions (template's `e2e/fakewallet.sh`); done when a CI run uploads a screenshot of the connected app
+- [x] App dependencies install; done when `npx tsc --noEmit` passes in `app/`: CI gate green (E-004)
+- [x] Private repo `nicholas-source/quits` with CI running the app and server gates; done when the first CI run is green: run 48247808059 (E-004)
+- [x] `server/` deployed to Vercel production with `/api/health` returning the Coingecko ping; done when the URL answers from outside: `https://quits-flax.vercel.app/api/health` 200, plan pro, 2026-12-09 08:18 UTC
+- [x] Design direction: three concepts from the product's world, references captured, one chosen by screenshot; done when recorded as a decision: D-007
+- [x] Fake Wallet + emulator workflow in GitHub Actions (template's `e2e/fakewallet.sh`); done when a CI run uploads a screenshot of the connected app: E-004
 
-### M1–M5
+### M1 · Walking skeleton (written 2026-12-09)
+Note: D-009 made mainnet the default, so "signs a devnet transaction" in the M1 exit becomes: the customer signs the real /pay transaction in Fake Wallet.
+- [x] APK built in CI; MWA connect on the emulator (E-004)
+- [x] Real quote from the deployed server: /pay (E-003) and the /options ledger (E-005)
+- [ ] Checkout and scanner on Android: the e2e opens `/pay/<token>` from a charge, shows the ledger, and the scanner screen asks for the camera; done when a CI run screenshots both
+- [ ] Customer signs the /pay transaction in Fake Wallet on the emulator; done when the e2e reaches the signing step and the app shows the wallet's answer (sent, or declined)
+- [ ] Shop name: the merchant sets a name once and the checkout header shows it instead of the address; done on an emulator screenshot
+- [ ] Receipt on real data from a confirmed sale (needs the funded burner, ops item); done when a receipt screenshot shows QUITS and a Solscan link
+
+### M2–M5
 - Placeholder: items written when the previous milestone closes.
 
 ### Ops (people and accounts, owner: user)
-- [ ] Claim the Coingecko Analyst key at https://tally.so/r/4arjxO by **2026-12-12 23:59 UTC**, and put it in `.env.local` (never in chat)
+- [x] Claim the Coingecko Analyst key; set in Vercel production (`/api/health` reports plan pro, 2026-12-09)
 - [ ] ElevenLabs API key in `.env.local`
 - [ ] Fund the demo burner with ~$15 of SOL around 2026-12-12 (swept back after the video)
 - [ ] Upload the final mp4 (YouTube unlisted) and submit the form on 2026-12-14

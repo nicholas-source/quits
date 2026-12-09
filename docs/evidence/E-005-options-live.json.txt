@@ -1,0 +1,179 @@
+# GET /options/<token>?account=5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9 (a public wallet whose USDC account is frozen)
+# 2026-12-09 ~08:25 UTC, quits-flax.vercel.app, HTTP200 3.351244s, ₦7,500 charge
+{
+  "naira": "7500",
+  "usdcMicro": "5501140",
+  "merchant": "GFEZt3NYDiG2yYq7LC5aprtr2TbswEqadLwZ3HsWs5ty",
+  "ngnPerUsdc": "1363.3537",
+  "expiresAt": "2026-12-09T08:22:37.000Z",
+  "lines": [
+    {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "image": "https://coin-images.coingecko.com/coins/images/6319/large/USDC.png?1769615602",
+      "decimals": 6,
+      "held": "1972502781730",
+      "heldNaira": "2689219118",
+      "verdict": {
+        "ok": false,
+        "reason": "account_frozen",
+        "message": "Your USDC account is frozen, so it cannot pay."
+      }
+    },
+    {
+      "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+      "symbol": "POPCAT",
+      "name": "POPCAT",
+      "image": "https://coin-images.coingecko.com/coins/images/33760/large/image.jpg?1702964227",
+      "decimals": 9,
+      "held": "1351531591089309",
+      "heldNaira": "46066785",
+      "verdict": {
+        "ok": false,
+        "reason": "account_frozen",
+        "message": "A token account in this payment is frozen."
+      }
+    },
+    {
+      "mint": "So11111111111111111111111111111111111111112",
+      "symbol": "SOL",
+      "name": "Solana",
+      "image": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+      "decimals": 9,
+      "held": "66364542729",
+      "heldNaira": "5441208",
+      "verdict": {
+        "ok": false,
+        "reason": "account_frozen",
+        "message": "A token account in this payment is frozen."
+      }
+    },
+    {
+      "mint": "6TL1yMhrwoKNGW173bpyaxUyyJhrt7AVhV2EyLnqzDNv",
+      "symbol": "OVSO",
+      "name": "OLAF vs OLØF",
+      "image": "https://coin-images.coingecko.com/coins/images/37574/large/OVSO_1_1.png?1714929012",
+      "decimals": 8,
+      "held": "796000000000000",
+      "heldNaira": "25582",
+      "verdict": {
+        "ok": false,
+        "reason": "no_route",
+        "message": "No market can swap OVSO into 5.501140 USDC right now."
+      }
+    },
+    {
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "symbol": "JUP",
+      "name": "Jupiter",
+      "image": "https://coin-images.coingecko.com/coins/images/34188/large/jup.png?1704266489",
+      "decimals": 6,
+      "held": "3000763",
+      "heldNaira": "811",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦811 of JUP; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "symbol": "WIF",
+      "name": "dogwifhat",
+      "image": "https://coin-images.coingecko.com/coins/images/33566/large/dogwifhat.jpg?1702499428",
+      "decimals": 6,
+      "held": "3000657",
+      "heldNaira": "479",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦479 of WIF; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "FHKiJEg2zmhv9DEeaXMSZa7R4P8BPFX5VTRrzrtJpump",
+      "symbol": "HIBER",
+      "name": "Hibernates",
+      "image": "https://coin-images.coingecko.com/coins/images/54300/large/new-logo.png?1765558093",
+      "decimals": 6,
+      "held": "9500838907",
+      "heldNaira": "160",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦160 of HIBER; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3",
+      "symbol": "SKR",
+      "name": "Seeker",
+      "image": "https://coin-images.coingecko.com/coins/images/70974/large/seeker-logo.jpg?1764922774",
+      "decimals": 6,
+      "held": "6000000",
+      "heldNaira": "72",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦72 of SKR; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "GHichsGq8aPnqJyz6Jp1ASTK4PNLpB5KrD6XrfDjpump",
+      "symbol": "1",
+      "name": "just buy $1 worth of this coin",
+      "image": "https://coin-images.coingecko.com/coins/images/52145/large/1_Logo_200x200.jpg?1732652309",
+      "decimals": 6,
+      "held": "210408388",
+      "heldNaira": "70",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦70 of 1; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "mDshrPRV32j79trDVEQjdRsfZ1zdzjwh6eQK9e9pump",
+      "symbol": "RUBY",
+      "name": "RUBY",
+      "image": "https://assets.geckoterminal.com/x0p43v4rq5g38be7anvldhdbbq2i",
+      "decimals": 6,
+      "held": "2500000000",
+      "heldNaira": "17",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦17 of RUBY; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "6fUwECXzRQeh2wYuTg3xeQHGt4wSbiUbsdd1PYw3pump",
+      "symbol": "CT",
+      "name": "Crypto Twitter",
+      "image": "https://coin-images.coingecko.com/coins/images/50950/large/ceeteepunch200.png?1729585832",
+      "decimals": 6,
+      "held": "1010000000",
+      "heldNaira": "12",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦12 of CT; this sale is ₦7,500."
+      }
+    },
+    {
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "symbol": "BONK",
+      "name": "Bonk",
+      "image": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+      "decimals": 5,
+      "held": "300028",
+      "heldNaira": "0",
+      "verdict": {
+        "ok": false,
+        "reason": "insufficient_funds",
+        "message": "You hold about ₦0 of BONK; this sale is ₦7,500."
+      }
+    }
+  ]
+}
