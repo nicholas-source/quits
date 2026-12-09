@@ -76,5 +76,6 @@ touching an integration.
 
 ## Burner wallet and Fake Wallet with a fixed key (2026-12-09)
 - **Burner:** `GKntGsNcSwiUPmtrz6LnHfBugdykJ2ewR5Vsh6n43qxe`. The secret lives only in `~/.config/quits/burner.json` (Solana CLI format) and `burner.b58` on the builder's Mac (mode 600), and in the GitHub Actions secret `QUITS_BURNER_KEY`. Never in the repo, never printed.
+- **Test shop:** `n3yffZnB52bdNoEeBNSueSn6i68JajhkKbQVvHMp9Dv`, the receiver of the manual real-sale run (`workflow_dispatch` with `real_sale`). Its key is only in `~/.config/quits/shop.json` (mode 600).
 - **Fake Wallet v2.1.1 takes a fixed key at build time:** `android/fakewallet/build.gradle` reads `privateKey` from `fakewallet/local.properties` into `BuildConfig.PRIVATE_KEY`, and `authorize` uses it for account 0 (`getOrInsertKeypair`). A base58 64-byte Solana secret works; it reads the first 32 bytes. Flavors: `v1` and `legacy`; build `:fakewallet:assembleV1Debug` with JDK 17 from `android/`.
 - **The key-carrying Fake Wallet APK must never be uploaded** as a CI artifact; the workflow keeps it in `build/`.

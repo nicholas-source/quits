@@ -161,11 +161,111 @@ echo "  wallet: $FW"
 ensure_disconnected || { echo "FATAL: cannot reach a disconnected baseline; is the dev server running?"; exit 1; }
 echo "  baseline: disconnected"
 
+
+# Shared by the checkout, signing and real-sale sections.
+shot() { [ -n "${SHOTS:-}" ] && $ADB exec-out screencap -p > "$SHOTS/$1.png"; return 0; }
+OCR_PNG="${TMPDIR:-/tmp}/e2e-ocr.png"
+SHOP_NAME='Kemi Provisions'
+SIGN_SHOP=GFEZt3NYDiG2yYq7LC5aprtr2TbswEqadLwZ3HsWs5ty   # another wallet: the customer never pays itself
+ocr_text() {
+  $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
+  tesseract "$OCR_PNG" - 2>/dev/null | tr '\n' ' '
+}
+wait_ocr() {  # <extended regex> [timeout_s]: the checkout's clock ticks, so it is read by OCR
+  local end=$(( SECONDS + ${2:-30} ))
+  while [ "$SECONDS" -lt "$end" ]; do OCR_SEEN=$(ocr_text); echo "$OCR_SEEN" | grep -qE "$1" && return 0; sleep 2; done
+  return 1
+}
+tap_button() {  # taps the screen's primary button, found by the first word of its label (the lowest match)
+  local c
+  $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
+  c=$(tesseract "$OCR_PNG" - tsv 2>/dev/null | awk -F'\t' -v re="$1" 'NR>1 && $12 ~ re {print $7, $8, $9, $10}' | tail -1)
+  [ -z "$c" ] && return 1
+  set -- $c
+  $ADB shell input tap $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
+}
+new_checkout() {  # a fresh ₦100 charge from the live server, opened in the checkout
+  local link
+  link=$(curl -s -m 20 -X POST "${QUITS_API:-https://quits-flax.vercel.app}/api/charge" -H 'content-type: application/json' \
+    -d "{\"merchant\":\"$SIGN_SHOP\",\"naira\":\"100\",\"shop\":\"$SHOP_NAME\"}" | grep -oE 'solana:https://[^"]+')
+  [ -z "$link" ] && return 1
+  SIGN_TOKEN=${link##*/pay/}
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$SIGN_TOKEN" "$APP" >/dev/null 2>&1
+  wait_ocr 'Opens your wallet|Nothing here can pay|Can.t check your tokens' 40
+}
+to_wallet() {  # Pay → the wallet's signing screen
+  tap_button '^(Pay|Check)$' || return 1
+  wait_for 'id/sign_payloads"' 30
+}
+sign_round() {  # <label> <wallet steps…>: one payment attempt
+  local label="$1"; shift
+  if ! new_checkout; then bad "$label" "no checkout for a fresh ₦100 charge"; return 1; fi
+  if echo "$OCR_SEEN" | grep -q 'Nothing here can pay'; then return 2; fi
+  if ! echo "$OCR_SEEN" | grep -q 'Opens your wallet'; then
+    bad "$label" "the checkout could not offer a token: ${OCR_SEEN:0:160}"; shot "30-sign-no-ledger"; return 1
+  fi
+  if ! to_wallet; then bad "$label" "the wallet's signing screen never opened"; shot "30-sign-$label"; return 1; fi
+  shot "30-sign-wallet"
+  local step; for step in "$@"; do
+    if ! wait_for "id/$step\"" 20 || ! tap "id/$step\""; then
+      bad "$label" "wallet button $step never appeared"; shot "30-sign-stuck"; return 1
+    fi
+    sleep 2
+  done
+  # The wallet hands back to the checkout by itself. Re-opening the link would start a new
+  # checkout and lose the state under test, so only the task is brought forward if it doesn't.
+  local end=$(( SECONDS + 15 ))
+  while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
+  if in_wallet; then $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; fi
+}
+
+# One real ₦100 sale, run only by hand (workflow_dispatch with real_sale). The burner pays the test
+# shop for real: the wallet sends the transaction to mainnet, and the receipt must appear only after
+# the server reads the shop's USDC back from the chain.
+real_sale() {
+  SIGN_SHOP="${QUITS_TEST_SHOP:?set QUITS_TEST_SHOP to the shop that receives the sale}"
+  if ! new_checkout; then bad "real sale" "no checkout for a fresh ₦100 charge"; return; fi
+  if ! echo "$OCR_SEEN" | grep -q 'Opens your wallet'; then
+    bad "real sale" "the burner cannot pay: ${OCR_SEEN:0:160}"; shot 40-sale-cannot-pay; return
+  fi
+  echo "         charge: ${QUITS_API:-https://quits-flax.vercel.app}/status/$SIGN_TOKEN"
+  shot 40-sale-checkout
+  if ! to_wallet; then bad "real sale" "the wallet's signing screen never opened"; shot 41-sale-no-wallet; return; fi
+  shot 41-sale-wallet
+  if ! tap 'id/btn_authorize"'; then bad "real sale" "no sign button"; return; fi
+  if ! wait_for 'id/btn_send_transaction_to_cluster"' 20; then bad "real sale" "no send screen"; shot 42-sale-no-send; return; fi
+  shot 42-sale-send
+  tap 'id/btn_send_transaction_to_cluster"' >/dev/null 2>&1
+  local end=$(( SECONDS + 30 )) status='' i
+  while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
+  for i in $(seq 1 60); do
+    status=$(curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/$SIGN_TOKEN")
+    echo "$status" | grep -qE '"state":"(confirmed|short)"' && break
+    sleep 3
+  done
+  echo "         status: $status"
+  if ! echo "$status" | grep -q '"state":"confirmed"'; then
+    bad "real sale confirmed on chain" "the server never read it as confirmed"; shot 43-sale-unconfirmed; return
+  fi
+  ok "real sale confirmed on chain: $(echo "$status" | grep -oE '"signature":"[^"]+"')"
+  if wait_ocr 'Paid in full' 60; then
+    ok "the checkout seals the receipt only after the USDC is read back"; sleep 2; shot 43-sale-receipt
+  else
+    bad "the receipt" "no 'Paid in full' on screen: ${OCR_SEEN:0:160}"; shot 43-sale-no-receipt
+  fi
+}
+
 echo
 echo "=== flows ==="
 
 if drive 'Connect with Seeker' authorize btn_authorize && wait_for "$CONNECTED" 20; then
   ok "connect binds an account"
+  if [ "${REAL_SALE:-}" = 1 ]; then
+    echo; echo "=== one real sale ==="
+    real_sale
+    echo; echo "=== $PASS passed, $FAIL failed ==="
+    [ "$FAIL" -eq 0 ]; exit
+  fi
   # Any balance: a stock Fake Wallet makes an empty account, the burner build (CI) holds a little SOL.
   snap; hasg 'text="Balance: [0-9][0-9.,]* SOL"' && ok "balance is read" || bad "balance is read" "no balance rendered"
 else
@@ -236,12 +336,10 @@ echo
 echo "=== till and charge ==="
 # Needs the wallet connected (the flow above leaves it so) and the live rate from the server.
 # SHOTS, when set, is a folder for screenshots of each state.
-shot() { [ -n "${SHOTS:-}" ] && $ADB exec-out screencap -p > "$SHOTS/$1.png"; return 0; }
 # The charge screen's clock changes every second, so uiautomator never finds it idle and cannot
 # dump it. Read it as a customer would instead: decode the QR in a screenshot, then ask the live
 # server whether the code it carries is a genuine charge, waiting to be paid.
 QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
-OCR_PNG="${TMPDIR:-/tmp}/e2e-ocr.png"
 qr_link() {
   $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
   zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
@@ -333,7 +431,6 @@ $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/nul
 sleep 4
 # Before the first sale the till asks for the shop's name, once per wallet. The name is then
 # signed into every code, so the checkout below and the Solana Pay label must both carry it.
-SHOP_NAME='Kemi Provisions'
 if wait_for 'text="Name your shop"' 15; then
   tap 'text="Name your shop"' >/dev/null 2>&1
   if wait_for 'class="android.widget.EditText"' 15; then
@@ -393,58 +490,6 @@ echo "=== signing ==="
 # It needs a customer wallet that holds a token able to pay ₦100. In CI, Fake Wallet is built with
 # the burner key (secret QUITS_BURNER_KEY); a stock Fake Wallet's account is empty, and then this
 # section says it was skipped instead of passing.
-SIGN_SHOP=GFEZt3NYDiG2yYq7LC5aprtr2TbswEqadLwZ3HsWs5ty   # another wallet: the customer never pays itself
-ocr_text() {
-  $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
-  tesseract "$OCR_PNG" - 2>/dev/null | tr '\n' ' '
-}
-wait_ocr() {  # <extended regex> [timeout_s]: the checkout's clock ticks, so it is read by OCR
-  local end=$(( SECONDS + ${2:-30} ))
-  while [ "$SECONDS" -lt "$end" ]; do OCR_SEEN=$(ocr_text); echo "$OCR_SEEN" | grep -qE "$1" && return 0; sleep 2; done
-  return 1
-}
-tap_button() {  # taps the screen's primary button, found by the first word of its label (the lowest match)
-  local c
-  $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
-  c=$(tesseract "$OCR_PNG" - tsv 2>/dev/null | awk -F'\t' -v re="$1" 'NR>1 && $12 ~ re {print $7, $8, $9, $10}' | tail -1)
-  [ -z "$c" ] && return 1
-  set -- $c
-  $ADB shell input tap $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
-}
-new_checkout() {  # a fresh ₦100 charge from the live server, opened in the checkout
-  local link
-  link=$(curl -s -m 20 -X POST "${QUITS_API:-https://quits-flax.vercel.app}/api/charge" -H 'content-type: application/json' \
-    -d "{\"merchant\":\"$SIGN_SHOP\",\"naira\":\"100\",\"shop\":\"$SHOP_NAME\"}" | grep -oE 'solana:https://[^"]+')
-  [ -z "$link" ] && return 1
-  SIGN_TOKEN=${link##*/pay/}
-  $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$SIGN_TOKEN" "$APP" >/dev/null 2>&1
-  wait_ocr 'Opens your wallet|Nothing here can pay|Can.t check your tokens' 40
-}
-to_wallet() {  # Pay → the wallet's signing screen
-  tap_button '^(Pay|Check)$' || return 1
-  wait_for 'id/sign_payloads"' 30
-}
-sign_round() {  # <label> <wallet steps…>: one payment attempt
-  local label="$1"; shift
-  if ! new_checkout; then bad "$label" "no checkout for a fresh ₦100 charge"; return 1; fi
-  if echo "$OCR_SEEN" | grep -q 'Nothing here can pay'; then return 2; fi
-  if ! echo "$OCR_SEEN" | grep -q 'Opens your wallet'; then
-    bad "$label" "the checkout could not offer a token: ${OCR_SEEN:0:160}"; shot "30-sign-no-ledger"; return 1
-  fi
-  if ! to_wallet; then bad "$label" "the wallet's signing screen never opened"; shot "30-sign-$label"; return 1; fi
-  shot "30-sign-wallet"
-  local step; for step in "$@"; do
-    if ! wait_for "id/$step\"" 20 || ! tap "id/$step\""; then
-      bad "$label" "wallet button $step never appeared"; shot "30-sign-stuck"; return 1
-    fi
-    sleep 2
-  done
-  # The wallet hands back to the checkout by itself. Re-opening the link would start a new
-  # checkout and lose the state under test, so only the task is brought forward if it doesn't.
-  local end=$(( SECONDS + 15 ))
-  while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
-  if in_wallet; then $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; fi
-}
 
 if ! command -v tesseract >/dev/null; then
   bad "signing" "tesseract is not installed, so the checkout cannot be read"

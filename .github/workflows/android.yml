@@ -6,6 +6,11 @@ on:
     # Server and docs commits have their own checks; they must not cancel a running emulator job.
     paths: [app/**, .github/workflows/android.yml, .github/scripts/**]
   workflow_dispatch:
+    inputs:
+      real_sale:
+        description: Pay one real ₦100 mainnet sale from the burner to the test shop (moves about $0.10), then stop
+        type: boolean
+        default: false
 
 concurrency:
   group: android-${{ github.ref }}
@@ -127,6 +132,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: bash .github/scripts/emulator-e2e.sh
+        env:
+          REAL_SALE: ${{ inputs.real_sale && '1' || '' }}
+          # The test shop's public address (docs/CONTEXT.md); its key never leaves the builder's Mac.
+          QUITS_TEST_SHOP: n3yffZnB52bdNoEeBNSueSn6i68JajhkKbQVvHMp9Dv
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
