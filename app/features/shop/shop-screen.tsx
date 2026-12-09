@@ -1,17 +1,20 @@
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TextInput,
   useColorScheme,
   View,
 } from 'react-native'
+import { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { Primary, PrimaryButton } from '@/components/primary-button'
@@ -39,6 +42,14 @@ export function ShopScreen() {
   const [focused, setFocused] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
+  const scroll = useRef<ScrollViewInstance>(null)
+  const reduceMotion = useReducedMotion()
+
+  // With the keyboard up there is little room: keep the preview of what customers see in view.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollToEnd({ animated: !reduceMotion }))
+    return () => sub.remove()
+  }, [reduceMotion])
 
   const text = draft ?? saved ?? ''
   const clean = cleanShopName(text)
@@ -113,7 +124,7 @@ export function ShopScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.label, { color: c.text3 }]}>{first ? 'BEFORE THE FIRST SALE' : 'YOUR SHOP'}</Text>
         <Text style={[styles.title, { color: c.ink }]}>What do customers call your shop?</Text>
 
@@ -193,7 +204,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 24 },
+  body: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5 },
   title: { marginTop: 10, fontFamily: fonts.semibold, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
   field: {
@@ -206,7 +217,7 @@ const styles = StyleSheet.create({
   under: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 10 },
   hint: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
   count: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 18 },
-  seeLabel: { marginTop: 32 },
+  seeLabel: { marginTop: 24 },
   preview: { marginTop: 10, borderRadius: 18, borderWidth: 1, padding: 14 },
   note: { marginTop: 14, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
   foot: { paddingHorizontal: 12, paddingTop: 8 },

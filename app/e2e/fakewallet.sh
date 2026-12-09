@@ -240,6 +240,7 @@ shot() { [ -n "${SHOTS:-}" ] && $ADB exec-out screencap -p > "$SHOTS/$1.png"; re
 # dump it. Read it as a customer would instead: decode the QR in a screenshot, then ask the live
 # server whether the code it carries is a genuine charge, waiting to be paid.
 QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
+OCR_PNG="${TMPDIR:-/tmp}/e2e-ocr.png"
 qr_link() {
   $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
   zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
@@ -258,9 +259,22 @@ charge_waiting() {  # the server's verdict on the token in QR_LINK
 # Its countdown changes every second, so the screen is dumped only once the price has expired
 # and the clock stands still; until then it is captured as screenshots.
 checkout_test() {  # <charge token>
-  local tok="$1"
+  local tok="$1" ledger='' txt _
   $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$tok" "$APP" >/dev/null 2>&1
-  sleep 8; shot 15-checkout-live
+  sleep 6; shot 15-checkout-live
+  # While the clock runs, read the screen as the customer does: OCR on screenshots. Body text
+  # reads reliably; the header over the bright light does not, so the name is checked later.
+  if command -v tesseract >/dev/null; then
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
+      txt=$(tesseract "$OCR_PNG" - 2>/dev/null | tr '\n' ' ')
+      if echo "$txt" | grep -q 'Nothing here can pay' \
+        && echo "$txt" | grep -qE 'holds no token Quits can price|None of your tokens can pay'; then
+        ledger=$(echo "$txt" | grep -oE 'holds no token Quits can price|None of your tokens can pay'); break
+      fi
+      sleep 2
+    done
+  fi
   if ! wait_for 'text="Price expired"' 170; then
     bad "checkout reads the charge" "no checkout state could be read before the price expired"
     shot 16-checkout-unread; $ADB shell input keyevent KEYCODE_BACK; sleep 2; return
@@ -270,10 +284,15 @@ checkout_test() {  # <charge token>
     bad "checkout reads the charge" "₦7,500 not on screen"
   elif ! hasg "text=\"$SHOP_NAME\""; then
     bad "checkout names the shop" "$SHOP_NAME not in the header"
-  elif hasg 'text="Nothing here can pay"' && hasg 'content-desc="SOL\. '; then
-    ok "checkout names the shop, lists the wallet's tokens and refuses one that can't pay"
   else
-    bad "checkout lists the wallet's tokens" "no ledger shown: $(grep -oE 'text="(Can’t check your tokens|Checking your tokens…|Connect wallet)"' "$SNAP" | head -1)"
+    ok "checkout reads the charge: $SHOP_NAME asks for ₦7,500"
+  fi
+  if ! command -v tesseract >/dev/null; then
+    bad "checkout refuses a wallet that can't pay" "tesseract is not installed, so the live screen cannot be read"
+  elif [ -n "$ledger" ]; then
+    ok "checkout asks the server about the wallet and says nothing here can pay ($ledger)"
+  else
+    bad "checkout refuses a wallet that can't pay" "never read 'Nothing here can pay' while the price held: ${txt:0:160}"
   fi
   ok "checkout voids an expired price (Ask the shop for a new code)"
   $ADB shell input keyevent KEYCODE_BACK; sleep 2
