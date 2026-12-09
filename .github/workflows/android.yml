@@ -79,10 +79,34 @@ jobs:
         with:
           name: quits-apk
           path: build
-      - name: Fetch Fake Wallet (solana-mobile/mobile-wallet-adapter v2.1.1)
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      # With the burner secret, Fake Wallet v2.1.1 is built from source with that key as account 0
+      # (its build reads `privateKey` from fakewallet/local.properties), so the signing flows have a
+      # customer that holds something to pay with. Without it, the stock release APK is used and the
+      # signing section reports itself skipped. The key-carrying APK stays in build/ and is never
+      # uploaded; only e2e-out/ is.
+      - name: Fake Wallet (solana-mobile/mobile-wallet-adapter v2.1.1)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v2.1.1 -R solana-mobile/mobile-wallet-adapter -p fakewallet-v1-debug.apk -D build
+          BURNER_KEY: ${{ secrets.QUITS_BURNER_KEY }}
+        run: |
+          if [ -z "$BURNER_KEY" ]; then
+            gh release download v2.1.1 -R solana-mobile/mobile-wallet-adapter -p fakewallet-v1-debug.apk -D build
+            exit 0
+          fi
+          git clone -q --depth 1 --branch v2.1.1 https://github.com/solana-mobile/mobile-wallet-adapter "$RUNNER_TEMP/mwa"
+          cd "$RUNNER_TEMP/mwa/android"
+          printf 'privateKey=%s\n' "$BURNER_KEY" > fakewallet/local.properties
+          chmod +x gradlew
+          ./gradlew :fakewallet:assembleV1Debug --no-daemon -q
+          rm fakewallet/local.properties
+          apk=$(find fakewallet/build/outputs/apk -name 'fakewallet-v1-debug.apk' | head -1)
+          [ -n "$apk" ] || { echo 'no fakewallet-v1-debug.apk was built'; exit 1; }
+          cp "$apk" "$GITHUB_WORKSPACE/build/fakewallet-v1-debug.apk"
+          echo "Fake Wallet built with the burner key: $apk"
       - name: Install zbarimg and tesseract (the e2e reads the charge QR and the live checkout from screenshots)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zbar-tools tesseract-ocr
       - name: Enable KVM

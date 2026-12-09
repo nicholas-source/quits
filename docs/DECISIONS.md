@@ -63,3 +63,9 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Alternatives:** Drop the Seeker Connect button for a plain one, which loses the native Seeker sign-in; or wait for an upstream fix with no date.
 **Consequences:** Pinned to 0.2.0: an upgrade must re-check or drop the patch. The pushed checkout screen no longer crashes with "Cannot locate windowRecomposer".
 **Evidence:** E-004 (logcat clean), commits 5aea7b9, 24dda3b.
+
+## D-012 · The signing e2e runs on a burner key and never sends · 2026-12-09 · accepted
+**Decision:** CI builds Fake Wallet v2.1.1 from source with the burner key (secret `QUITS_BURNER_KEY`). The e2e pays a fresh ₦100 charge for another shop and answers the wallet three ways: decline, sign but fail to submit, and sign and claim a send that never happened. The checkout must say nothing was sent, show the wallet's error, and keep the claimed send unconfirmed with no receipt while the server still reads the charge as waiting. Nothing reaches the chain. Without the secret, the stock wallet is used and the section prints SKIP rather than passing.
+**Alternatives:** Send a real payment each run: it would spend funds every push and add nothing a single filmed sale doesn't prove. Patch Fake Wallet's database with `run-as`: it relies on the Room schema, not a supported input.
+**Consequences:** Partly answers D-005's open question: the emulator wallet can load the burner key, which the mainnet video take also needs. The burner needs about $1 of SOL for CI; the user tops it up to ~$15 for the video.
+**Evidence:** Fake Wallet source at v2.1.1 (`build.gradle`, `MobileWalletAdapterViewModel.kt` `getKeypair`); the CI run is pending.

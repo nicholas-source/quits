@@ -166,7 +166,8 @@ echo "=== flows ==="
 
 if drive 'Connect with Seeker' authorize btn_authorize && wait_for "$CONNECTED" 20; then
   ok "connect binds an account"
-  snap; hasg 'text="Balance: 0 SOL"' && ok "balance is read" || bad "balance is read" "no balance rendered"
+  # Any balance: a stock Fake Wallet makes an empty account, the burner build (CI) holds a little SOL.
+  snap; hasg 'text="Balance: [0-9][0-9.,]* SOL"' && ok "balance is read" || bad "balance is read" "no balance rendered"
 else
   bad "connect binds an account" "flow failed"
 fi
@@ -382,6 +383,108 @@ else
   bad "till prices ₦7,500" "the Charge button never enabled"; shot 10-till-not-ready
 fi
 $ADB shell cmd uimode night no >/dev/null 2>&1
+
+echo
+echo "=== signing ==="
+# The customer's one signature, answered three ways by the wallet. Nothing is ever sent to the
+# chain: the wallet declines, fails to submit, or claims a send it never made. The checkout must
+# say so each time, and must never seal a sale the chain did not confirm.
+#
+# It needs a customer wallet that holds a token able to pay ₦100. In CI, Fake Wallet is built with
+# the burner key (secret QUITS_BURNER_KEY); a stock Fake Wallet's account is empty, and then this
+# section says it was skipped instead of passing.
+SIGN_SHOP=GFEZt3NYDiG2yYq7LC5aprtr2TbswEqadLwZ3HsWs5ty   # another wallet: the customer never pays itself
+ocr_text() {
+  $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
+  tesseract "$OCR_PNG" - 2>/dev/null | tr '\n' ' '
+}
+wait_ocr() {  # <extended regex> [timeout_s]: the checkout's clock ticks, so it is read by OCR
+  local end=$(( SECONDS + ${2:-30} ))
+  while [ "$SECONDS" -lt "$end" ]; do OCR_SEEN=$(ocr_text); echo "$OCR_SEEN" | grep -qE "$1" && return 0; sleep 2; done
+  return 1
+}
+tap_button() {  # taps the screen's primary button, found by the first word of its label (the lowest match)
+  local c
+  $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
+  c=$(tesseract "$OCR_PNG" - tsv 2>/dev/null | awk -F'\t' -v re="$1" 'NR>1 && $12 ~ re {print $7, $8, $9, $10}' | tail -1)
+  [ -z "$c" ] && return 1
+  set -- $c
+  $ADB shell input tap $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
+}
+new_checkout() {  # a fresh ₦100 charge from the live server, opened in the checkout
+  local link
+  link=$(curl -s -m 20 -X POST "${QUITS_API:-https://quits-flax.vercel.app}/api/charge" -H 'content-type: application/json' \
+    -d "{\"merchant\":\"$SIGN_SHOP\",\"naira\":\"100\",\"shop\":\"$SHOP_NAME\"}" | grep -oE 'solana:https://[^"]+')
+  [ -z "$link" ] && return 1
+  SIGN_TOKEN=${link##*/pay/}
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$SIGN_TOKEN" "$APP" >/dev/null 2>&1
+  wait_ocr 'Opens your wallet|Nothing here can pay|Can.t check your tokens' 40
+}
+to_wallet() {  # Pay → the wallet's signing screen
+  tap_button '^(Pay|Check)$' || return 1
+  wait_for 'id/sign_payloads"' 30
+}
+sign_round() {  # <label> <wallet steps…>: one payment attempt
+  local label="$1"; shift
+  if ! new_checkout; then bad "$label" "no checkout for a fresh ₦100 charge"; return 1; fi
+  if echo "$OCR_SEEN" | grep -q 'Nothing here can pay'; then return 2; fi
+  if ! echo "$OCR_SEEN" | grep -q 'Opens your wallet'; then
+    bad "$label" "the checkout could not offer a token: ${OCR_SEEN:0:160}"; shot "30-sign-no-ledger"; return 1
+  fi
+  if ! to_wallet; then bad "$label" "the wallet's signing screen never opened"; shot "30-sign-$label"; return 1; fi
+  shot "30-sign-wallet"
+  local step; for step in "$@"; do
+    if ! wait_for "id/$step\"" 20 || ! tap "id/$step\""; then
+      bad "$label" "wallet button $step never appeared"; shot "30-sign-stuck"; return 1
+    fi
+    sleep 2
+  done
+  # The wallet hands back to the checkout by itself. Re-opening the link would start a new
+  # checkout and lose the state under test, so only the task is brought forward if it doesn't.
+  local end=$(( SECONDS + 15 ))
+  while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
+  if in_wallet; then $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; fi
+}
+
+if ! command -v tesseract >/dev/null; then
+  bad "signing" "tesseract is not installed, so the checkout cannot be read"
+else
+  sign_round "declined in the wallet" btn_decline; r=$?
+  if [ "$r" -eq 2 ]; then
+    echo "  SKIP   signing: the connected wallet holds no token that can pay ₦100 (stock Fake Wallet; set QUITS_BURNER_KEY)"
+    shot 30-sign-skipped
+  elif [ "$r" -eq 0 ]; then
+    wait_ocr 'You declined in your wallet\. Nothing was sent' 20 \
+      && ok "declined in the wallet: the checkout says nothing was sent" \
+      || bad "declined in the wallet" "not shown: ${OCR_SEEN:0:160}"
+    shot 31-sign-declined
+
+    if sign_round "wallet fails to submit" btn_authorize btn_simulate_transactions_not_submitted; then
+      wait_ocr 'Your wallet stopped with an error' 20 \
+        && ok "the wallet signs but fails to submit: the checkout says so, nothing paid" \
+        || bad "wallet fails to submit" "not shown: ${OCR_SEEN:0:160}"
+      shot 32-sign-not-submitted
+    fi
+
+    # The wallet answers with a signature it never sent. The app may only say it is confirming:
+    # the chain never shows the shop's USDC, so no receipt can appear.
+    if sign_round "wallet claims a send" btn_authorize btn_simulate_transactions_submitted; then
+      if wait_ocr 'Sent\. Confirming|Still waiting for Solana' 20; then
+        sleep 20; seen=$(ocr_text); shot 33-sign-claimed
+        state=$(curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/$SIGN_TOKEN" | grep -oE '"state":"[a-z_]+"')
+        if echo "$seen" | grep -qE 'QUITS|Paid|receipt'; then
+          bad "a send the chain never saw" "the checkout showed a sale as done: ${seen:0:160}"
+        elif [ "$state" != '"state":"waiting"' ]; then
+          bad "a send the chain never saw" "the server read the charge as $state"
+        else
+          ok "a send the chain never saw stays unconfirmed: no receipt, the server still waits"
+        fi
+      else
+        bad "wallet claims a send" "no sent state: ${OCR_SEEN:0:160}"
+      fi
+    fi
+  fi
+fi
 
 echo
 echo "=== $PASS passed, $FAIL failed ==="

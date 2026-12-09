@@ -73,3 +73,8 @@ touching an integration.
 - **`/api/rate` sends no CORS header**, so the till shows "no rate" in a browser render. Android isn't affected.
 - **expo-camera 58.0.14** (SDK 58's version): `CameraView` with `barcodeScannerSettings={{barcodeTypes:['qr']}}`, `onBarcodeScanned`, `active`, `enableTorch`, `onMountError`; `useCameraPermissions()` returns `[status, request]`. The config plugin takes `cameraPermission`, `microphonePermission: false`, `recordAudioAndroid: false`.
 - **The VPN doesn't explain slow server calls:** with it on, the connect alone took 1.5–4 s. Keep it on for npm installs only.
+
+## Burner wallet and Fake Wallet with a fixed key (2026-12-09)
+- **Burner:** `GKntGsNcSwiUPmtrz6LnHfBugdykJ2ewR5Vsh6n43qxe`. The secret lives only in `~/.config/quits/burner.json` (Solana CLI format) and `burner.b58` on the builder's Mac (mode 600), and in the GitHub Actions secret `QUITS_BURNER_KEY`. Never in the repo, never printed.
+- **Fake Wallet v2.1.1 takes a fixed key at build time:** `android/fakewallet/build.gradle` reads `privateKey` from `fakewallet/local.properties` into `BuildConfig.PRIVATE_KEY`, and `authorize` uses it for account 0 (`getOrInsertKeypair`). A base58 64-byte Solana secret works; it reads the first 32 bytes. Flavors: `v1` and `legacy`; build `:fakewallet:assembleV1Debug` with JDK 17 from `android/`.
+- **The key-carrying Fake Wallet APK must never be uploaded** as a CI artifact; the workflow keeps it in `build/`.
