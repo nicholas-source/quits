@@ -252,6 +252,60 @@ wait_qr() {  # [timeout_s]
 charge_waiting() {  # the server's verdict on the token in QR_LINK
   curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/${QR_LINK##*/pay/}" | grep -q '"state":"waiting"'
 }
+# The customer's side of the same charge, opened from the code the till printed. The connected
+# Fake Wallet account holds nothing on mainnet, so the honest outcome is a refusal: the checkout
+# must read the charge, ask the server about this wallet's tokens, and say nothing here can pay.
+# Its countdown changes every second, so the screen is dumped only once the price has expired
+# and the clock stands still; until then it is captured as screenshots.
+checkout_test() {  # <charge token>
+  local tok="$1"
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$tok" "$APP" >/dev/null 2>&1
+  sleep 8; shot 15-checkout-live
+  if ! wait_for 'text="Price expired"' 170; then
+    bad "checkout reads the charge" "no checkout state could be read before the price expired"
+    shot 16-checkout-unread; $ADB shell input keyevent KEYCODE_BACK; sleep 2; return
+  fi
+  shot 16-checkout-expired
+  if ! hasg 'content-desc="₦7,500 to pay"'; then
+    bad "checkout reads the charge" "₦7,500 not on screen"
+  elif hasg 'text="Nothing here can pay"' && hasg 'content-desc="SOL\. '; then
+    ok "checkout lists the wallet's tokens and refuses one that can't pay"
+  else
+    bad "checkout lists the wallet's tokens" "no ledger shown: $(grep -oE 'text="(Can’t check your tokens|Checking your tokens…|Connect wallet)"' "$SNAP" | head -1)"
+  fi
+  ok "checkout voids an expired price (Ask the shop for a new code)"
+  $ADB shell input keyevent KEYCODE_BACK; sleep 2
+}
+
+# The scanner, from the till's Pay chip: it asks for the camera, Android asks the customer, and
+# once allowed the live viewfinder opens. The CI emulator's back camera is the emulated one.
+scan_test() {
+  if ! tap 'content-desc="Pay a shop: scan its code"'; then
+    bad "scanner opens from the till" "no Pay chip on the till"; return
+  fi
+  if ! wait_for 'text="Allow camera"' 15; then
+    bad "scanner asks for the camera" "no camera request shown"; shot 20-scan-missing; return
+  fi
+  ok "scanner asks for the camera before using it"; shot 20-scan-ask
+  tap 'text="Allow camera"' >/dev/null 2>&1
+  if ! wait_for 'permission_allow_foreground_only_button"' 15; then
+    bad "Android asks for the camera" "no system permission dialog"; shot 21-scan-no-dialog; return
+  fi
+  tap 'permission_allow_foreground_only_button"' >/dev/null 2>&1
+  if wait_for 'content-desc="Torch"' 20; then
+    ok "allowed, the scanner opens the camera"; sleep 3; shot 21-scan-live
+  else
+    snap; bad "allowed, the scanner opens the camera" "$(grep -oE 'text="The camera didn’t start"' "$SNAP" | head -1)"
+    shot 21-scan-failed; return
+  fi
+  tap 'content-desc="Close the scanner"' >/dev/null 2>&1
+  if wait_for 'content-desc="Pay a shop: scan its code"' 15; then
+    ok "closing the scanner returns to the till"
+  else
+    bad "closing the scanner returns to the till" "the till never came back"
+  fi
+}
+
 $ADB shell cmd uimode night yes >/dev/null 2>&1
 $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1
 sleep 4
@@ -264,12 +318,15 @@ if wait_for 'text="Charge ₦7,500"' 20; then
   elif wait_qr 25 && charge_waiting; then
     ok "charge prints a Solana Pay QR the server accepts"; sleep 1; shot 12-charge-night
     $ADB shell cmd uimode night no >/dev/null 2>&1; sleep 3; shot 13-charge-day
+    checkout_test "${QR_LINK##*/pay/}"
     if wait_for 'text="price expired"' 140; then
       ok "the price hold expires and voids the code"; sleep 1; shot 14-charge-expired-day
     else
       bad "the price hold expires" "no expired state after 140 s"; shot 14-charge-expired-missing
     fi
     tap 'text="Cancel"' >/dev/null 2>&1; sleep 2; shot 11-till-day
+    echo; echo "=== scanner ==="
+    scan_test
   else
     snap; bad "charge prints a Solana Pay QR" "no QR the server accepts (read: ${QR_LINK:-none}); $(grep -oE 'text="No charge made"|text="[^"]*(Coingecko|server|wallet)[^"]*"' "$SNAP" | head -2 | tr '\n' ' ')"
     shot 12-charge-failed
