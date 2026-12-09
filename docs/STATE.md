@@ -34,5 +34,6 @@ _Last verified: 2026-12-09 17:00 UTC_
 - C-1 is confirmed on chain for SOL only; WIF, BONK, JUP and USDC are simulated (E-001, E-003). C-2 verified (E-006)
 
 ## Open questions
+- README: written last, when the build is complete, before or after submitting (user, 2026-12-09). Until then the repo shows no README.
 - Where is the "Long Tail Builder Kit"? (ask in the builders Telegram)
 - Demo burner funding (~$15 SOL) around 2026-12-12: user
