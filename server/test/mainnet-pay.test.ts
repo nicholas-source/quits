@@ -9,6 +9,7 @@ import { type Deps, payWith, USDC, WSOL } from '../lib/build-payment.js'
 import { mainnetChain } from '../lib/chain.js'
 import { quoteExactOut, swapInstructions } from '../lib/jupiter.js'
 import { marketPrice } from '../lib/market.js'
+import { shopAccount } from '../lib/shop-account.js'
 
 describe.runIf(process.env.MAINNET === '1')('payWith on mainnet', () => {
   it('pays a new shop with SOL and returns the payer the USDC account rent', async () => {
@@ -20,7 +21,11 @@ describe.runIf(process.env.MAINNET === '1')('payWith on mainnet', () => {
       price: marketPrice,
       now: Date.now,
     }
-    const payerUsdc = getAssociatedTokenAddressSync(new PublicKey(USDC), new PublicKey(payer), true).toBase58()
+    const payerUsdc = getAssociatedTokenAddressSync(
+      new PublicKey(USDC),
+      new PublicKey(payer),
+      true,
+    ).toBase58()
     expect(await deps.chain.accountExists(payerUsdc)).toBe(false)
     const charge = {
       merchant: Keypair.generate().publicKey.toBase58(),
@@ -43,5 +48,16 @@ describe.runIf(process.env.MAINNET === '1')('payWith on mainnet', () => {
         keys[i.accountKeyIndexes[0] ?? -1] === payerUsdc,
     )
     expect(closes).toBe(true)
+  }, 60_000)
+})
+
+describe.runIf(process.env.MAINNET === '1')('shopAccount on mainnet', () => {
+  it('reads an open shop as open, and builds a create the chain accepts for a wallet without one', async () => {
+    const open = await shopAccount('n3yffZnB52bdNoEeBNSueSn6i68JajhkKbQVvHMp9Dv', mainnetChain())
+    console.log(JSON.stringify(open))
+    expect(open.state).toBe('open')
+    const fresh = await shopAccount(process.env.PAYER ?? '', mainnetChain())
+    console.log(JSON.stringify({ ...fresh, transaction: 'transaction' in fresh ? '(built)' : undefined }))
+    expect(fresh.state).toBe('needed')
   }, 60_000)
 })
