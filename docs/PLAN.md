@@ -31,7 +31,7 @@ Note: D-009 made mainnet the default, so "signs a devnet transaction" in the M1 
 - [x] Customer signs the /pay transaction in Fake Wallet on the emulator; done when the e2e reaches the signing step and the app shows the wallet's answer (sent, or declined): run 48336509285, 25/25 (decline, signed-not-sent, unseen send)
 - [x] Shop name: the merchant sets a name once and the checkout header shows it instead of the address; done on an emulator screenshot: E-006 checkout.png
 - [x] Receipt on real data from a confirmed sale (needs the funded burner, ops item); done when a receipt screenshot shows QUITS and a Solscan link: E-006 receipt.png (seal, and a Verify link to Solana Explorer rather than Solscan; its "You paid" line predates the 7013ef0 fix)
-- [ ] Stop Jupiter's setup opening the payer's own USDC account when the shop's account is the destination; done when a mainnet simulation of the trimmed transaction delivers the exact USDC (CONTEXT trap)
+- [ ] Return the payer's USDC-account deposit: close it after the swap when this payment opened it (E-007 proves it for SOL); done when /pay does it and a mainnet simulation of the route's own transaction shows the exact USDC and the refund
 
 ### M2–M5
 - Placeholder: items written when the previous milestone closes.

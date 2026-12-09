@@ -3,7 +3,7 @@ _Last verified: 2026-12-09 17:00 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC). M0 closed 2026-12-09. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** stop Jupiter's setup from opening the payer's own USDC account (new M1 item in docs/PLAN.md); prove it with a mainnet simulation before changing /pay
+**Next action:** user decisions pending: the payer-deposit close in /pay (E-007), who pays the shop account deposit, and which design-review fixes to take
 **Blocked on:** nothing. Use the VPN for npm installs only (see CONTEXT traps)
 
 ## Works (verified this session)
