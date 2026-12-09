@@ -3,7 +3,6 @@
 // ledger never offers a payment the server would then refuse. The rest say why, with the numbers.
 
 import {
-  ATA_RENT,
   type Chain,
   type Deps,
   FALLBACK_ORDER,
@@ -93,6 +92,7 @@ function sharedReads(chain: Chain): Chain {
     referenceUsed: (r) => once(`ref:${r}`, () => chain.referenceUsed(r)),
     lamports: (o) => once(`lam:${o}`, () => chain.lamports(o)),
     accountExists: (a) => once(`acc:${a}`, () => chain.accountExists(a)),
+    tokenAccountRent: () => once('rent', () => chain.tokenAccountRent()),
     holding: (o, m) => once(`hold:${o}:${m}`, () => chain.holding(o, m)),
     latestBlockhash: () => once('bh', () => chain.latestBlockhash()),
   }
@@ -128,15 +128,21 @@ async function build(
 
   let lamports: bigint
   let tokens: Awaited<ReturnType<Chain['holdings']>>
+  let accountRent: bigint
   try {
     // The paid check and the wallet reads don't depend on each other, so they run together.
     const read = await within(
-      Promise.all([chain.referenceUsed(charge.reference), chain.lamports(account), chain.holdings(account)]),
+      Promise.all([
+        chain.referenceUsed(charge.reference),
+        chain.lamports(account),
+        chain.holdings(account),
+        chain.tokenAccountRent(),
+      ]),
     )
     if (read === LATE)
       return { ok: false, error: 'rpc_unavailable', message: 'Reading your wallet took too long. Try again.' }
     if (read[0]) return { ok: false, error: 'already_paid', message: 'This sale has already been paid.' }
-    ;[, lamports, tokens] = read
+    ;[, lamports, tokens, accountRent] = read
   } catch (e) {
     return { ok: false, error: 'rpc_unavailable', message: `Could not read your wallet: ${String(e)}` }
   }
@@ -181,7 +187,7 @@ async function build(
     const symbol = KNOWN.get(h.mint) ?? meta?.symbol ?? `${h.mint.slice(0, 4)}…`
     const price = prices.get(h.mint) ?? null
     // SOL keeps back what the network fee and the shop's account rent may take.
-    const spendable = h.mint === WSOL ? h.amount - FEE_RESERVE - ATA_RENT : h.amount
+    const spendable = h.mint === WSOL ? h.amount - FEE_RESERVE - accountRent : h.amount
     const value =
       h.mint === USDC
         ? (h.amount * charge.naira) / charge.usdcMicro

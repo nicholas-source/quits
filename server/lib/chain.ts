@@ -5,7 +5,7 @@ import {
   PublicKey,
   type VersionedTransaction,
 } from '@solana/web3.js'
-import type { Chain, Holding } from './build-payment.js'
+import { type Chain, type Holding, TOKEN_ACCOUNT_BYTES } from './build-payment.js'
 import type { Paid, StatusDeps } from './status.js'
 
 const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com'
@@ -19,6 +19,8 @@ function timed<T>(p: Promise<T>, what: string): Promise<T> {
     ),
   ])
 }
+
+let rentCache: { lamports: bigint; at: number } | null = null
 
 /** Mainnet reads through SOLANA_RPC_URL (the public endpoint is a rate-limited fallback). */
 export function mainnetChain(env = process.env): Chain {
@@ -81,6 +83,15 @@ export function mainnetChain(env = process.env): Chain {
     },
     async accountExists(address) {
       return (await timed(conn.getAccountInfo(new PublicKey(address)), 'account')) !== null
+    },
+    async tokenAccountRent() {
+      // Rent changes rarely; one read per server instance per hour is enough.
+      if (rentCache && Date.now() - rentCache.at < 3_600_000) return rentCache.lamports
+      const lamports = BigInt(
+        await timed(conn.getMinimumBalanceForRentExemption(TOKEN_ACCOUNT_BYTES), 'rent'),
+      )
+      rentCache = { lamports, at: Date.now() }
+      return lamports
     },
     async lookupTables(addresses) {
       const out: AddressLookupTableAccount[] = []

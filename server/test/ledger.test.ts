@@ -85,6 +85,7 @@ function make(
     holding: async (_o, m) => byMint.get(m) ?? null,
     holdings: async () => held,
     accountExists: async () => true,
+    tokenAccountRent: async () => 1_488_440n,
     lookupTables: async () => [],
     latestBlockhash: async () => key(),
     simulate: async () => ({ err: null, logs: [] }),

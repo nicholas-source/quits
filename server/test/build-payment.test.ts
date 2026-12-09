@@ -1,8 +1,7 @@
-import { getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import { Keypair, PublicKey, VersionedTransaction } from '@solana/web3.js'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  ATA_RENT,
   type Chain,
   type Deps,
   FEE_RESERVE,
@@ -17,6 +16,8 @@ import type { Charge } from '../lib/charge.js'
 import { type JupInstructions, JupiterError, type JupQuote } from '../lib/jupiter.js'
 
 const NOW = 1_796_760_400_000
+/** Token account rent on mainnet, as read from the E-006 sale's balances. */
+const ATA_RENT = 1_488_440n
 const WIF = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm'
 const key = () => Keypair.generate().publicKey.toBase58()
 const customer = key()
@@ -88,6 +89,7 @@ function make(o: Over = {}) {
     holding: async (_owner, mint) => holdings[mint] ?? null,
     holdings: async () => [],
     accountExists: async () => false,
+    tokenAccountRent: async () => ATA_RENT,
     lookupTables: async () => [],
     latestBlockhash: async () => Keypair.generate().publicKey.toBase58(),
     simulate: async () => ({ err: null, logs: [] }),
@@ -189,12 +191,42 @@ describe('payWith a swapped token', () => {
     })
   })
 
-  it('pays with SOL only when the balance covers the swap, both rents and the fee', async () => {
-    const enough = 91_957_500n + 2n * ATA_RENT + FEE_RESERVE
+  it('pays with SOL only when the balance covers the swap, the rents it funds and the fee', async () => {
+    // The shop's account, the wrapped-SOL account and the payer's own USDC account (closed after).
+    const enough = 91_957_500n + 3n * ATA_RENT + FEE_RESERVE
     expect((await payWith(charge, customer, WSOL, make({ lamports: enough }))).ok).toBe(true)
     expect(await payWith(charge, customer, WSOL, make({ lamports: enough - 1n }))).toMatchObject({
       error: 'insufficient_funds',
     })
+  })
+
+  it("closes the payer's USDC account after a SOL swap only when this payment opened it", async () => {
+    const payerUsdc = getAssociatedTokenAddressSync(
+      new PublicKey(USDC),
+      new PublicKey(customer),
+      true,
+    ).toBase58()
+    const closes = (b64: string) => {
+      const tx = VersionedTransaction.deserialize(Buffer.from(b64, 'base64'))
+      const keys = tx.message.staticAccountKeys.map((k) => k.toBase58())
+      return tx.message.compiledInstructions.some(
+        (i) =>
+          keys[i.programIdIndex] === TOKEN_PROGRAM_ID.toBase58() &&
+          i.data[0] === 9 && // CloseAccount
+          keys[i.accountKeyIndexes[0] ?? -1] === payerUsdc,
+      )
+    }
+    const opened = await payWith(charge, customer, WSOL, make({ lamports: 1_000_000_000n }))
+    expect(opened.ok && closes(opened.transaction)).toBe(true)
+    const had = await payWith(
+      charge,
+      customer,
+      WSOL,
+      make({ lamports: 1_000_000_000n, chain: { accountExists: async (a) => a === payerUsdc } }),
+    )
+    expect(had.ok && !closes(had.transaction)).toBe(true)
+    const wif = await payWith(charge, customer, WIF, make({ holdings: { [WIF]: wifHeld } }))
+    expect(wif.ok && !closes(wif.transaction)).toBe(true)
   })
 
   it('reports no route, Jupiter down and Coingecko down as distinct failures', async () => {

@@ -1,0 +1,7 @@
+# MAINNET=1 PAYER=<p> npx vitest run test/mainnet-pay.test.ts — /pay's payWith on mainnet, keyless Coingecko, 2026-12-09T17:17:06Z (--silent=false)
+PAYER=3FaUGpN51rYHbcekRH2QKHKPcEV4j8F1t1ofoXPNva7B (2026-12-09T17:21:45Z)
+{"ok":true,"transaction":"1128 b64 chars","message":"Pay ₦100 with about 0.0012 SOL (at most 0.0012). The shop gets exactly 0.073263 USDC.","mint":"So11111111111111111111111111111111111111112","inAmount":"1183024","maxIn":"1188940","premiumBps":7}
+      Tests  1 passed (1)
+PAYER=4jHcKHTfb7XN6HaFTczERYRi7HRcHFaRT9ncgbJm8dZY
+{"ok":true,"transaction":"1024 b64 chars","message":"Pay ₦100 with about 0.0012 SOL (at most 0.0012). The shop gets exactly 0.073263 USDC.","mint":"So11111111111111111111111111111111111111112","inAmount":"1183966","maxIn":"1189886","premiumBps":15}
+      Tests  1 passed (1)

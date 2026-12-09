@@ -6,6 +6,7 @@
 
 import {
   createAssociatedTokenAccountIdempotentInstruction,
+  createCloseAccountInstruction,
   createTransferCheckedInstruction,
   getAssociatedTokenAddressSync,
 } from '@solana/spl-token'
@@ -24,8 +25,8 @@ export const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 export const WSOL = 'So11111111111111111111111111111111111111112'
 export const MEMO = 'Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH'
 const MAX_TX_BYTES = 1232
-/** Rent for a new token account (165 bytes), in lamports. */
-export const ATA_RENT = 2_039_280n
+/** Size of an SPL token account, whose rent the chain reports (`Chain.tokenAccountRent`). */
+export const TOKEN_ACCOUNT_BYTES = 165
 /** Network fee headroom: base fee plus Jupiter's compute-budget priority fee. */
 export const FEE_RESERVE = 200_000n
 
@@ -51,6 +52,8 @@ export type Chain = {
   /** Every SPL and Token-2022 mint the owner holds, each with its largest account. */
   holdings(owner: string): Promise<(Holding & { mint: string })[]>
   accountExists(address: string): Promise<boolean>
+  /** Lamports a new token account must hold, as the chain reports it now (it changes with the network). */
+  tokenAccountRent(): Promise<bigint>
   lookupTables(addresses: string[]): Promise<AddressLookupTableAccount[]>
   latestBlockhash(): Promise<string>
   simulate(tx: VersionedTransaction): Promise<{ err: unknown; logs: string[] }>
@@ -151,20 +154,30 @@ export async function payWith(
   const reference = new PublicKey(charge.reference)
   const usdcText = `${(charge.usdcMicro / 1_000_000n).toString()}.${(charge.usdcMicro % 1_000_000n).toString().padStart(6, '0')} USDC`
 
+  const isSol = mint === WSOL
+  // Jupiter's swap needs the payer's own USDC account even though the USDC goes to the shop (it
+  // fails with error 6025 without it), and its setup opens one. For SOL, when this payment opens
+  // it, it is closed again after the swap, so its rent returns to the payer (E-007).
+  const payerUsdc = getAssociatedTokenAddressSync(usdcMint, payer, true)
+
   let lamports: bigint
   let ataExists: boolean
+  let payerUsdcExists = true
+  let accountRent: bigint
   try {
     if (await chain.referenceUsed(charge.reference))
       return refuse('already_paid', 'This sale has already been paid.')
-    ;[lamports, ataExists] = await Promise.all([
+    ;[lamports, ataExists, payerUsdcExists, accountRent] = await Promise.all([
       chain.lamports(account),
       chain.accountExists(merchantAta.toBase58()),
+      isSol ? chain.accountExists(payerUsdc.toBase58()) : Promise.resolve(true),
+      chain.tokenAccountRent(),
     ])
   } catch (e) {
     return refuse('rpc_unavailable', `Could not read the chain: ${String(e)}`)
   }
-  const rent = ataExists ? 0n : ATA_RENT
-  const isSol = mint === WSOL
+  const rent = ataExists ? 0n : accountRent
+  const closePayerUsdc = isSol && !payerUsdcExists
 
   // The ATA-create carries the reference, so the shop finds this payment by it.
   const createAta = createAssociatedTokenAccountIdempotentInstruction(payer, merchantAta, merchant, usdcMint)
@@ -264,7 +277,11 @@ export async function payWith(
         return refuse(verdict.reason, `Quits won't take ${sym} for this sale: ${verdict.detail}.`)
       premiumBps = verdict.premiumBps
 
-      const need = isSol ? maxIn + rent + ATA_RENT + FEE_RESERVE : rent + FEE_RESERVE
+      // SOL also funds, for the length of the transaction, the wrapped-SOL account and (when it is
+      // new) its own USDC account; both are closed back to it.
+      const need = isSol
+        ? maxIn + rent + accountRent + (closePayerUsdc ? accountRent : 0n) + FEE_RESERVE
+        : rent + FEE_RESERVE
       if (isSol && lamports < need) {
         return refuse('insufficient_funds', `You need about ${formatUnits(need, 9)} SOL in this wallet.`)
       }
@@ -290,6 +307,7 @@ export async function payWith(
         ...jix.setupInstructions.map(toIx),
         toIx(jix.swapInstruction),
         ...(jix.cleanupInstruction ? [toIx(jix.cleanupInstruction)] : []),
+        ...(closePayerUsdc ? [createCloseAccountInstruction(payerUsdc, payer, payer)] : []),
         memoFor(`fair ${premiumBps}bps`),
       ]
       let alts: AddressLookupTableAccount[]
@@ -377,7 +395,7 @@ export async function payWithAny(charge: Charge, account: string, deps: Deps): P
     try {
       has =
         mint === WSOL
-          ? (await deps.chain.lamports(account)) > FEE_RESERVE + ATA_RENT
+          ? (await deps.chain.lamports(account)) > FEE_RESERVE + (await deps.chain.tokenAccountRent())
           : ((await deps.chain.holding(account, mint))?.amount ?? 0n) > 0n
     } catch (e) {
       return refuse('rpc_unavailable', `Could not read the chain: ${String(e)}`)
