@@ -349,11 +349,64 @@ self_sale() {
   fi
 }
 
+# The shop opens its own USDC account, run only by hand (workflow_dispatch with open_account). The
+# connected wallet is the merchant test wallet: it holds SOL and has no USDC account, so after the
+# shop is named the till must ask for the one-time deposit, the wallet signs the create, and the
+# till must move on to taking a price only once the chain shows the account.
+open_account() {
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1; sleep 4
+  if wait_for 'text="Name your shop"' 15; then
+    tap 'text="Name your shop"' >/dev/null 2>&1
+    wait_for 'class="android.widget.EditText"' 15 && $ADB shell input text "${SHOP_NAME// /%s}"; sleep 1
+    tap 'text="Save and open the till"' >/dev/null 2>&1 || $ADB shell input keyevent KEYCODE_ENTER
+    sleep 3
+  fi
+  $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1; sleep 2
+  if ! wait_for 'text="Open your USDC account"' 30; then
+    snap; bad "the till asks the shop to open its USDC account" "$(grep -oE 'text="[^"]*(account|SOL|rate|price|Connect)[^"]*"' "$SNAP" | head -3 | tr '\n' ' ')"
+    shot 60-open-missing; return
+  fi
+  snap
+  if hasg 'text="One-time 0.0015 SOL deposit, so customers never pay it"'; then
+    ok "the till asks the shop to open its USDC account, with the deposit read from the chain"
+  else
+    bad "the deposit line" "$(grep -oE 'text="One-time[^"]*"' "$SNAP" | head -1)"
+  fi
+  shot 60-open-ask
+  tap 'text="Open your USDC account"' >/dev/null 2>&1
+  if ! wait_for 'id/sign_payloads"' 30; then bad "open account: the wallet's signing screen" "never opened"; shot 61-open-no-wallet; return; fi
+  shot 61-open-wallet
+  if ! tap 'id/btn_authorize"'; then bad "open account" "no sign button"; return; fi
+  if ! wait_for 'id/btn_send_transaction_to_cluster"' 20; then bad "open account" "no send screen"; shot 62-open-no-send; return; fi
+  tap 'id/btn_send_transaction_to_cluster"' >/dev/null 2>&1
+  local end=$(( SECONDS + 30 )) state='' i
+  while in_wallet && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
+  if in_wallet; then $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep 2; fi
+  for i in $(seq 1 40); do
+    state=$(curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/api/shop-account?merchant=$MERCHANT" | grep -oE '"state":"[a-z_]+"')
+    [ "$state" = '"state":"open"' ] && break
+    sleep 3
+  done
+  if [ "$state" = '"state":"open"' ]; then ok "the shop's USDC account is open on chain"; else bad "the shop's USDC account opens" "server still reads ${state:-nothing}"; shot 62-open-not-open; return; fi
+  if wait_for 'text="Enter a price"' 40; then
+    ok "the till moves on to taking a price once the account is open"; shot 63-open-done
+  else
+    snap; bad "the till moves on" "$(grep -oE 'text="[^"]*(account|Solana|wallet)[^"]*"' "$SNAP" | head -2 | tr '\n' ' ')"; shot 63-open-stuck
+  fi
+}
+
 echo
 echo "=== flows ==="
 
 if drive 'Connect with Seeker' authorize btn_authorize && wait_for "$CONNECTED" 20; then
   ok "connect binds an account"
+  if [ "${REAL_SALE:-}" = open_account ]; then
+    echo; echo "=== the shop opens its USDC account ==="
+    MERCHANT=GUoRK3XdTULbj1Z3XCdsB49hBSMVbWjLc7Bg7T3YHT8T  # the merchant test wallet (docs/CONTEXT.md)
+    open_account
+    echo; echo "=== $PASS passed, $FAIL failed ==="
+    [ "$FAIL" -eq 0 ]; exit
+  fi
   if [ "${REAL_SALE:-}" = self ]; then
     echo; echo "=== one real sale to itself ==="
     self_sale

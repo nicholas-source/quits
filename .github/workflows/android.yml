@@ -15,6 +15,10 @@ on:
         description: The burner's till charges ₦100 and the burner pays it (about $0.10 of swap and fees), to see both receipts, then stop
         type: boolean
         default: false
+      open_account:
+        description: The merchant test wallet opens its shop's USDC account from the till (spends its 0.0015 SOL deposit once), then stop
+        type: boolean
+        default: false
 
 concurrency:
   # A manual run (the real sale) never cancels, or is cancelled by, the push runs.
@@ -101,7 +105,8 @@ jobs:
       - name: Fake Wallet (solana-mobile/mobile-wallet-adapter v2.1.1)
         env:
           GH_TOKEN: ${{ github.token }}
-          BURNER_KEY: ${{ secrets.QUITS_BURNER_KEY }}
+          # The open_account run connects the merchant test wallet instead, which has SOL and no USDC account.
+          BURNER_KEY: ${{ inputs.open_account && secrets.QUITS_MERCHANT_KEY || secrets.QUITS_BURNER_KEY }}
         run: |
           if [ -z "$BURNER_KEY" ]; then
             gh release download v2.1.1 -R solana-mobile/mobile-wallet-adapter -p fakewallet-v1-debug.apk -D build
@@ -143,7 +148,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: bash .github/scripts/emulator-e2e.sh
         env:
-          REAL_SALE: ${{ inputs.self_sale && 'self' || inputs.real_sale && '1' || '' }}
+          REAL_SALE: ${{ inputs.open_account && 'open_account' || inputs.self_sale && 'self' || inputs.real_sale && '1' || '' }}
           # The test shop's public address (docs/CONTEXT.md); its key never leaves the builder's Mac.
           QUITS_TEST_SHOP: n3yffZnB52bdNoEeBNSueSn6i68JajhkKbQVvHMp9Dv
       - uses: actions/upload-artifact@v7.0.2
