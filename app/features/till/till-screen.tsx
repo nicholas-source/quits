@@ -5,12 +5,12 @@ import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { connectSub, useConnect } from '@/components/use-connect'
+import { connectSub, isDeclined, useConnect } from '@/components/use-connect'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { RateStatus } from '@/features/till/rate'
 import { TillKeypad } from '@/features/till/till-keypad'
 import { useNgnRate } from '@/features/till/use-ngn-rate'
-import { formatSol, useShopAccount } from '@/features/shop/shop-account'
+import { fetchShopAccount, formatSol, useShopAccount } from '@/features/shop/shop-account'
 import { useShopName } from '@/features/shop/shop-name'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { ellipsify } from '@/utils/ellipsify'
@@ -43,25 +43,49 @@ export function TillScreen() {
   const [entry, setEntry] = useState('')
   const wallet = useConnect()
   const shopAccount = useShopAccount(account?.address)
-  // Opening the shop's USDC account: idle, in the wallet, sent (waiting for the chain), or refused.
-  const [opening, setOpening] = useState<'idle' | 'signing' | 'sent' | 'declined'>('idle')
-  const openAccount = async (transaction: Uint8Array) => {
+  // Opening the shop's USDC account: idle, fetching a fresh transaction, in the wallet, sent
+  // (waiting for the chain), declined in the wallet, or failed on the way.
+  const [opening, setOpening] = useState<'idle' | 'preparing' | 'signing' | 'sent' | 'slow' | 'declined' | 'failed'>(
+    'idle',
+  )
+  const openAccount = async () => {
+    if (!account) return
+    // The transaction is built again at the tap: one read when the till loaded carries a blockhash
+    // that Solana stops accepting about a minute later (BlockhashNotFound, run 48378297505).
+    setOpening('preparing')
+    let fresh
+    try {
+      fresh = await fetchShopAccount(account.address)
+    } catch {
+      setOpening('failed')
+      return
+    }
+    if (fresh.state !== 'needed') {
+      // Opened meanwhile, or no longer affordable: show what the chain says now.
+      setOpening('idle')
+      shopAccount.refresh()
+      return
+    }
     setOpening('signing')
     try {
-      await signAndSendBuilt(transaction)
+      await signAndSendBuilt(fresh.transaction)
       setOpening('sent')
-    } catch {
-      setOpening('declined')
+    } catch (e) {
+      setOpening(isDeclined(e) ? 'declined' : 'failed')
     }
   }
   const sa = shopAccount.view
   const accountOpen = sa.kind === 'ready' && sa.account.state === 'open'
-  // Once sent, read the chain again until the account shows up.
+  // Once sent, read the chain again until the account shows up, for a minute at most.
   const waiting = opening === 'sent' && !accountOpen
   useEffect(() => {
     if (!waiting) return
     const id = setInterval(shopAccount.refresh, 2_000)
-    return () => clearInterval(id)
+    const stop = setTimeout(() => setOpening('slow'), 60_000)
+    return () => {
+      clearInterval(id)
+      clearTimeout(stop)
+    }
   }, [waiting, shopAccount.refresh])
 
   const naira = entry === '' ? 0n : BigInt(entry)
@@ -109,9 +133,22 @@ export function TillScreen() {
                   }
 
   function accountStep(): Primary {
+    if (opening === 'preparing')
+      return { label: 'Preparing…', sub: 'Building the transaction for your wallet', enabled: false }
     if (opening === 'signing')
       return { label: 'Approve in your wallet', sub: 'Opening your USDC account', enabled: false }
     if (opening === 'sent') return { label: 'Opening your USDC account…', sub: 'Waiting for Solana', enabled: false }
+    if (opening === 'slow' && !accountOpen)
+      return {
+        label: 'Not open yet',
+        sub: 'Solana hasn’t shown it after a minute. Tap to check again',
+        enabled: true,
+        onPress: () => {
+          setOpening('idle')
+          shopAccount.refresh()
+        },
+        icon: 'retry',
+      }
     if (sa.kind === 'checking') return { label: 'Checking your USDC account…', enabled: false }
     if (sa.kind === 'unreachable')
       return {
@@ -127,10 +164,12 @@ export function TillScreen() {
         label: 'Open your USDC account',
         sub:
           opening === 'declined'
-            ? 'Your wallet didn’t open it. Tap to try again'
-            : `One-time ${formatSol(a.rentLamports)} SOL deposit, so customers never pay it`,
+            ? 'You declined in your wallet. Tap to try again'
+            : opening === 'failed'
+              ? 'It didn’t go through. Tap to try again'
+              : `One-time ${formatSol(a.rentLamports)} SOL deposit, so customers never pay it`,
         enabled: true,
-        onPress: () => void openAccount(a.transaction),
+        onPress: () => void openAccount(),
       }
     if (a.state === 'needs_sol')
       return {

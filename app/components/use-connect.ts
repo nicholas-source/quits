@@ -4,6 +4,11 @@ import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 
 const DECLINED = new Set(['request-declined', 'cancelled', 'authorization-declined'])
 
+/** The wallet said no (or the person backed out), as opposed to an error on the way. */
+export function isDeclined(e: unknown): boolean {
+  return e instanceof SeekerConnectError && DECLINED.has(e.code)
+}
+
 export type ConnectState = 'idle' | 'opening' | 'declined' | 'failed'
 
 /** Connects the wallet in place, from whichever screen asks, and keeps the outcome to show. */
@@ -16,7 +21,7 @@ export function useConnect() {
       await connect()
       setState('idle')
     } catch (e) {
-      setState(e instanceof SeekerConnectError && DECLINED.has(e.code) ? 'declined' : 'failed')
+      setState(isDeclined(e) ? 'declined' : 'failed')
     }
   }
   return { state, run }

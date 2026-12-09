@@ -170,6 +170,9 @@ $ADB shell pm list packages 2>/dev/null | grep -q "$FW"  || { echo "fakewallet n
 $ADB shell pm list packages 2>/dev/null | grep -q "$APP" || { echo "$APP not installed -- run: npm run android"; exit 1; }
 echo "  app:    $APP"
 echo "  wallet: $FW"
+# DENSITY=480 turns the Pixel 6's 1080 px into a 360 dp wide screen: the narrow phone every
+# screen is designed for first. The default (420) is 411 dp.
+if [ -n "${DENSITY:-}" ]; then $ADB shell wm density "$DENSITY"; echo "  density: $DENSITY"; sleep 2; fi
 ensure_disconnected || { echo "FATAL: cannot reach a disconnected baseline; is the dev server running?"; exit 1; }
 echo "  baseline: disconnected"
 

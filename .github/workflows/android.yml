@@ -19,6 +19,10 @@ on:
         description: The merchant test wallet opens its shop's USDC account from the till (spends its 0.0015 SOL deposit once), then stop
         type: boolean
         default: false
+      narrow:
+        description: Run the whole e2e at 360 dp wide (wm density 480) to capture every screen on a narrow phone
+        type: boolean
+        default: false
 
 concurrency:
   # A manual run (the real sale) never cancels, or is cancelled by, the push runs.
@@ -149,6 +153,7 @@ jobs:
           script: bash .github/scripts/emulator-e2e.sh
         env:
           REAL_SALE: ${{ inputs.open_account && 'open_account' || inputs.self_sale && 'self' || inputs.real_sale && '1' || '' }}
+          DENSITY: ${{ inputs.narrow && '480' || '' }}
           # The test shop's public address (docs/CONTEXT.md); its key never leaves the builder's Mac.
           QUITS_TEST_SHOP: n3yffZnB52bdNoEeBNSueSn6i68JajhkKbQVvHMp9Dv
       - uses: actions/upload-artifact@v7.0.2
