@@ -11,7 +11,12 @@ export const LATE_MS = 90_000
 
 /** What the chain says about one charge. Amounts stay integers. */
 export type PayStatus =
-  | { state: 'waiting' | 'expired'; failed: boolean }
+  | {
+      state: 'waiting' | 'expired'
+      failed: boolean
+      /** The latest transaction carrying this charge's reference that failed on chain, if any. */
+      failedSignature: string | null
+    }
   | {
       state: 'confirmed'
       signature: string
@@ -47,8 +52,11 @@ export function parseStatusBody(body: unknown, expectedMicro: bigint): PayStatus
   const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : '')
   switch (b.state) {
     case 'waiting':
-    case 'expired':
-      return { state: b.state, failed: typeof b.lastFailure === 'object' && b.lastFailure !== null }
+    case 'expired': {
+      const f = (b.lastFailure ?? null) as { signature?: unknown } | null
+      const failedSignature = f && typeof f.signature === 'string' ? f.signature : null
+      return { state: b.state, failed: f !== null && typeof f === 'object', failedSignature }
+    }
     case 'confirmed':
     case 'short': {
       if (!str('signature') || !INT.test(str('usdcMicro'))) break

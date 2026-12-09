@@ -122,6 +122,17 @@ export function CheckoutScreen({ token }: { token: string }) {
           )
           return
         }
+        if (s.failedSignature === sent.signature) {
+          // It landed and failed: the swap's checks stopped it, so no USDC moved. The ledger comes
+          // back so the customer can try again while the price holds.
+          setPhase({
+            kind: 'ledger',
+            ledger: sent.ledger,
+            note: 'That payment failed on Solana. Nothing reached the shop; only the network fee was spent.',
+          })
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+          return
+        }
       } catch {
         // A missed check is retried; the screen says "slow" if nothing lands in time.
       }
@@ -261,11 +272,15 @@ export function CheckoutScreen({ token }: { token: string }) {
   } else if (phase.kind === 'signing') {
     primary = { label: 'Approve in your wallet', sub: 'One signature', enabled: false }
   } else if (phase.kind === 'sent') {
-    primary = {
-      label: phase.slow ? 'Still waiting for Solana' : 'Sent. Confirming…',
-      sub: phase.slow ? 'Check the transaction below' : 'The shop’s USDC is read back from the chain',
-      enabled: false,
-    }
+    primary = phase.slow
+      ? {
+          // Never strand the customer: they can leave, and the transaction link stays the proof.
+          label: 'Not confirmed yet',
+          sub: 'Leave now and check the transaction on Explorer',
+          enabled: true,
+          onPress: back,
+        }
+      : { label: 'Sent. Confirming…', sub: 'The shop’s USDC is read back from the chain', enabled: false }
   } else if (phase.kind === 'settled') {
     primary = { label: 'Back', sub: 'This sale is not complete', enabled: true, onPress: back }
   } else if (phase.kind === 'refused') {

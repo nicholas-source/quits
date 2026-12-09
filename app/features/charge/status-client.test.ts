@@ -25,10 +25,14 @@ async function codeOf(p: Promise<unknown>) {
 
 describe('parseStatusBody', () => {
   it('reads waiting and expired, flagging a failed attempt', () => {
-    expect(parseStatusBody({ state: 'waiting', expiresAt: 'x' }, price)).toEqual({ state: 'waiting', failed: false })
+    expect(parseStatusBody({ state: 'waiting', expiresAt: 'x' }, price)).toEqual({
+      state: 'waiting',
+      failed: false,
+      failedSignature: null,
+    })
     expect(
       parseStatusBody({ state: 'expired', expiresAt: 'x', lastFailure: { signature: sig, reason: '{}' } }, price),
-    ).toEqual({ state: 'expired', failed: true })
+    ).toEqual({ state: 'expired', failed: true, failedSignature: sig })
   })
 
   it('confirms only when the USDC that landed covers this charge', () => {

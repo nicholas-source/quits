@@ -253,7 +253,6 @@ export function ChargeScreen() {
           </>
         ) : (
           <>
-            <Steps c={c} lit={1} />
             <View style={styles.waitRow}>
               <View style={styles.live}>
                 <View
@@ -302,19 +301,6 @@ function Hold({ c, state, leftMs, settled }: { c: Palette; state: State; leftMs:
   )
 }
 
-function Steps({ c, lit }: { c: Palette; lit: number }) {
-  return (
-    <View style={styles.steps}>
-      {['Scan', 'Sign', 'Settled'].map((s, i) => (
-        <View key={s} style={styles.step}>
-          <View style={[styles.bar, { backgroundColor: i < lit ? c.ember : c.tileEdge }]} />
-          <Text style={[styles.stepText, { color: i < lit ? c.ink : c.text3 }]}>{s}</Text>
-        </View>
-      ))}
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   light: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 },
@@ -334,10 +320,6 @@ const styles = StyleSheet.create({
   foot: { paddingHorizontal: 12, gap: 14 },
   cancelAbove: { alignSelf: 'center' },
   cancel: { fontFamily: fonts.medium, fontSize: 15, paddingVertical: 6 },
-  steps: { flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
-  step: { flex: 1, gap: 8 },
-  bar: { height: 3, borderRadius: 2 },
-  stepText: { fontFamily: fonts.medium, fontSize: 12 },
   waitRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
