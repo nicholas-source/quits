@@ -467,7 +467,7 @@ function PaySlip({ isDay, line, note }: { isDay: boolean; line: Line; note?: Not
           </View>
           {bound ? (
             <Text style={styles.atMost}>
-              {`At most ${bound.amount} (${bound.pct} more) if the price moves while you sign`}
+              {`At most ${bound.amount} (${bound.pct} more) if the price moves`}
             </Text>
           ) : null}
           <Perforation />
