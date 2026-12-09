@@ -168,8 +168,29 @@ describe('previewCharge', () => {
       naira: 7500n,
       usdcMicro: 5_485_601n,
       expiresAt: Date.parse('2026-12-08T19:57:07.000Z'),
+      shop: '',
     })
     expect(previewCharge('short', (b) => String(b.length))).toBeNull()
+  })
+
+  it('reads the shop name from a version 2 token', async () => {
+    const { getBase58Decoder } = await import('@solana/kit')
+    const v1 = fromBase64(token.replace(/-/g, '+').replace(/_/g, '/'))
+    const name = new TextEncoder().encode('Iya Bọ́lá Foods')
+    const v2 = new Uint8Array([2, ...v1.slice(1, 85), name.length, ...name, ...new Uint8Array(16)])
+    const b64 = btoa(String.fromCharCode(...v2))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '')
+    expect(previewCharge(b64, (b) => getBase58Decoder().decode(b))).toMatchObject({
+      merchant: 'GFEZt3NYDiG2yYq7LC5aprtr2TbswEqadLwZ3HsWs5ty',
+      naira: 7500n,
+      shop: 'Iya Bọ́lá Foods',
+    })
+    expect(tokenFromLink(`solana:https://quits-flax.vercel.app/pay/${b64}`)).toBe(b64)
+    const lying = v2.slice()
+    lying[85] = 200 // a length past the end of the token
+    expect(previewCharge(btoa(String.fromCharCode(...lying)), (b) => String(b.length))).toBeNull()
   })
 })
 

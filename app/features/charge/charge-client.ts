@@ -6,6 +6,8 @@ export const CHARGE_TIMEOUT_MS = 10_000
 export type Charge = {
   reference: string
   merchant: string
+  /** The shop name signed into the link, '' if none. */
+  shop: string
   naira: bigint
   usdcMicro: bigint
   ngnPerUsdc: string
@@ -21,6 +23,7 @@ export type ChargeErrorCode =
   | 'rate_stale'
   | 'bad_price'
   | 'bad_merchant'
+  | 'bad_shop'
   | 'not_configured'
   | 'timeout'
   | 'network'
@@ -54,6 +57,7 @@ export function parseChargeBody(body: unknown): Charge {
   return {
     reference: str('reference'),
     merchant: str('merchant'),
+    shop: str('shop'),
     naira: BigInt(str('naira')),
     usdcMicro: BigInt(str('usdcMicro')),
     ngnPerUsdc: str('ngnPerUsdc'),
@@ -63,11 +67,19 @@ export function parseChargeBody(body: unknown): Charge {
   }
 }
 
-const KNOWN: ChargeErrorCode[] = ['rate_unavailable', 'rate_stale', 'bad_price', 'bad_merchant', 'not_configured']
+const KNOWN: ChargeErrorCode[] = [
+  'rate_unavailable',
+  'rate_stale',
+  'bad_price',
+  'bad_merchant',
+  'bad_shop',
+  'not_configured',
+]
 
 export async function createCharge(
   merchant: string,
   naira: bigint,
+  shop: string,
   base = QUITS_API,
   fetcher: typeof fetch = fetch,
   timeoutMs = CHARGE_TIMEOUT_MS,
@@ -80,7 +92,7 @@ export async function createCharge(
       res = await fetcher(`${base}/api/charge`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ merchant, naira: naira.toString() }),
+        body: JSON.stringify({ merchant, naira: naira.toString(), shop }),
         signal: controller.signal,
       })
     } catch {
@@ -110,6 +122,8 @@ export function chargeErrorText(code: ChargeErrorCode): string {
       return 'No connection to the Quits server. Check the phone’s data.'
     case 'bad_merchant':
       return 'This wallet address was refused. Reconnect your wallet.'
+    case 'bad_shop':
+      return 'The shop name was refused. Change it from the till, then charge again.'
     case 'bad_price':
       return 'That price was refused. Go back and enter it again.'
     case 'not_configured':

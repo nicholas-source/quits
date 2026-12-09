@@ -23,6 +23,7 @@ import {
   requestPayment,
 } from '@/features/checkout/checkout-client'
 import { Receipt } from '@/features/receipt/receipt'
+import { ShopHead } from '@/features/shop/shop-head'
 import { formatNaira, formatPremium, formatToken, formatUsdc } from '@/utils/money'
 
 const COINGECKO = 'https://www.coingecko.com/en/api'
@@ -286,22 +287,18 @@ export function CheckoutScreen({ token }: { token: string }) {
   return (
     <Frame c={c} isDay={isDay} grey={grey}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 14 }]}>
-        <View style={styles.head}>
-          <View style={[styles.shopSq, { backgroundColor: c.primaryBg }]}>
-            <Text style={[styles.shopSqText, { color: c.primaryInk }]}>₦</Text>
-          </View>
-          <View style={styles.shrink}>
-            <Text
-              style={[styles.shopName, { color: c.ink }]}
-            >{`Shop ${short(ledger?.merchant ?? preview.merchant)}`}</Text>
-            <Text style={[styles.shopSub, { color: c.text2 }]}>asks you to pay</Text>
-          </View>
-          {!inFlight && phase.kind !== 'settled' ? (
-            <Text style={[styles.hold, { color: expired ? c.no : c.text2 }]}>
-              {expired ? 'expired' : clock(leftMs)}
-            </Text>
-          ) : null}
-        </View>
+        <ShopHead
+          c={c}
+          name={preview.shop}
+          merchant={ledger?.merchant ?? preview.merchant}
+          right={
+            !inFlight && phase.kind !== 'settled' ? (
+              <Text style={[styles.hold, { color: expired ? c.no : c.text2 }]}>
+                {expired ? 'expired' : clock(leftMs)}
+              </Text>
+            ) : null
+          }
+        />
 
         <View style={styles.amountRow} accessible accessibilityLabel={`${formatNaira(naira)} to pay`}>
           <Text style={[styles.cur, { color: c.text2 }]}>₦</Text>
@@ -575,11 +572,6 @@ const styles = StyleSheet.create({
   light: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 },
   scroll: { paddingHorizontal: 18, paddingBottom: 18 },
   shrink: { flex: 1, minWidth: 0 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  shopSq: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  shopSqText: { fontFamily: fonts.semibold, fontSize: 18 },
-  shopName: { fontFamily: fonts.semibold, fontSize: 15 },
-  shopSub: { fontFamily: fonts.regular, fontSize: 13, marginTop: 2 },
   hold: { fontFamily: fonts.mono, fontSize: 14 },
   amountRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 22 },
   cur: { fontFamily: fonts.light, fontSize: 32, marginTop: 8, marginRight: 2 },

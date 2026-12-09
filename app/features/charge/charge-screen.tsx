@@ -8,6 +8,7 @@ import { Primary, PrimaryButton } from '@/components/primary-button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { Charge, ChargeError, chargeErrorText, ChargeErrorCode, createCharge } from '@/features/charge/charge-client'
+import { useShopName } from '@/features/shop/shop-name'
 import { HoldDial } from '@/features/charge/hold-dial'
 import { Slip } from '@/features/charge/slip'
 import { fetchStatus, LATE_MS, PayStatus, POLL_MS } from '@/features/charge/status-client'
@@ -38,6 +39,8 @@ export function ChargeScreen() {
   const { width } = useWindowDimensions()
   const router = useRouter()
   const { account } = useSeekerWallet()
+  // The name is signed into the code, so the charge waits until it has been read from the phone.
+  const shopName = useShopName(account?.address)
   const { naira: entry } = useLocalSearchParams<{ naira?: string }>()
   const valid = typeof entry === 'string' && new RegExp(`^[1-9]\\d{0,${MAX_NAIRA_DIGITS - 1}}$`).test(entry)
   const naira = valid ? BigInt(entry) : 0n
@@ -55,9 +58,9 @@ export function ChargeScreen() {
   const state: State = precheck ? { kind: 'failed', code: precheck } : priced
 
   useEffect(() => {
-    if (precheck || !account) return
+    if (precheck || !account || shopName === undefined) return
     let live = true
-    createCharge(account.address, naira)
+    createCharge(account.address, naira, shopName ?? '')
       .then((charge) => {
         if (!live) return
         setPriced({ kind: 'ready', charge, deadline: Date.now() + charge.holdMs })
@@ -73,7 +76,7 @@ export function ChargeScreen() {
     }
     // naira is derived from entry; a retry bumps attempt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, account?.address, entry, precheck])
+  }, [attempt, account?.address, entry, precheck, shopName])
 
   const current = state.kind === 'ready' ? state : null
   const short = settled?.status.state === 'short'

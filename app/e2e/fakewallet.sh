@@ -242,7 +242,7 @@ shot() { [ -n "${SHOTS:-}" ] && $ADB exec-out screencap -p > "$SHOTS/$1.png"; re
 QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
 qr_link() {
   $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
-  zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,200}$'
+  zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
 }
 wait_qr() {  # [timeout_s]
   local end=$(( SECONDS + ${1:-25} ))
@@ -268,8 +268,10 @@ checkout_test() {  # <charge token>
   shot 16-checkout-expired
   if ! hasg 'content-desc="₦7,500 to pay"'; then
     bad "checkout reads the charge" "₦7,500 not on screen"
+  elif ! hasg "text=\"$SHOP_NAME\""; then
+    bad "checkout names the shop" "$SHOP_NAME not in the header"
   elif hasg 'text="Nothing here can pay"' && hasg 'content-desc="SOL\. '; then
-    ok "checkout lists the wallet's tokens and refuses one that can't pay"
+    ok "checkout names the shop, lists the wallet's tokens and refuses one that can't pay"
   else
     bad "checkout lists the wallet's tokens" "no ledger shown: $(grep -oE 'text="(Can’t check your tokens|Checking your tokens…|Connect wallet)"' "$SNAP" | head -1)"
   fi
@@ -309,6 +311,29 @@ scan_test() {
 $ADB shell cmd uimode night yes >/dev/null 2>&1
 $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1
 sleep 4
+# Before the first sale the till asks for the shop's name, once per wallet. The name is then
+# signed into every code, so the checkout below and the Solana Pay label must both carry it.
+SHOP_NAME='Kemi Provisions'
+if wait_for 'text="Name your shop"' 15; then
+  tap 'text="Name your shop"' >/dev/null 2>&1
+  if wait_for 'class="android.widget.EditText"' 15; then
+    shot 09-shop-name-empty
+    $ADB shell input text "${SHOP_NAME// /%s}"; sleep 1; shot 09-shop-name-typed
+    # The keyboard is up; the screen lifts the button above it. Enter submits the same save.
+    tap 'text="Save and open the till"' >/dev/null 2>&1 || $ADB shell input keyevent KEYCODE_ENTER
+    if wait_for 'content-desc="Pay a shop: scan its code"' 15 && hasg "text=\"$SHOP_NAME\""; then
+      ok "the shop names itself once, and the till shows the name"
+    else
+      bad "the shop names itself" "the till never showed the name"; shot 09-shop-name-failed
+    fi
+  else
+    bad "the shop names itself" "no name field"; shot 09-shop-name-missing
+  fi
+else
+  snap; hasg "text=\"$SHOP_NAME\"" && echo "         (shop already named on this device)" \
+    || bad "the till asks for the shop's name" "no Name your shop step"
+fi
+$ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/null 2>&1; sleep 2
 for k in 7 5 00; do tap "content-desc=\"$k\"" >/dev/null 2>&1; sleep 0.5; done
 if wait_for 'text="Charge ₦7,500"' 20; then
   ok "till prices ₦7,500 at the live rate"; shot 10-till-night
@@ -317,6 +342,9 @@ if wait_for 'text="Charge ₦7,500"' 20; then
     bad "charge prints a Solana Pay QR" "zbarimg is not installed, so the QR cannot be read"; shot 12-charge-unread
   elif wait_qr 25 && charge_waiting; then
     ok "charge prints a Solana Pay QR the server accepts"; sleep 1; shot 12-charge-night
+    label=$(curl -s -m 20 "${QR_LINK#solana:}" | grep -oE '"label":"[^"]*"')
+    [ "$label" = "\"label\":\"$SHOP_NAME · Quits\"" ] && ok "the code names the shop to any wallet ($label)" \
+      || bad "the code names the shop" "Solana Pay label was ${label:-missing}"
     $ADB shell cmd uimode night no >/dev/null 2>&1; sleep 3; shot 13-charge-day
     checkout_test "${QR_LINK##*/pay/}"
     if wait_for 'text="price expired"' 140; then

@@ -201,9 +201,9 @@ export async function requestPayment(
 
 /** The charge token from a Quits pay link or a bare token. */
 export function tokenFromLink(link: string): string | null {
-  const m = /^(?:solana:)?https:\/\/[^/]+\/pay\/([A-Za-z0-9_-]{100,200})$/.exec(link.trim())
+  const m = /^(?:solana:)?https:\/\/[^/]+\/pay\/([A-Za-z0-9_-]{100,240})$/.exec(link.trim())
   if (m) return m[1] ?? null
-  return /^[A-Za-z0-9_-]{100,200}$/.test(link.trim()) ? link.trim() : null
+  return /^[A-Za-z0-9_-]{100,240}$/.test(link.trim()) ? link.trim() : null
 }
 
 /** What the customer is told when the checkout can't go on. */
@@ -229,12 +229,27 @@ export function checkoutErrorText(code: CheckoutErrorCode): string {
 }
 
 /** What the code says before the server has checked it: shown while the customer connects, never trusted. */
-export type ChargePreview = { merchant: string; naira: bigint; usdcMicro: bigint; expiresAt: number }
+export type ChargePreview = {
+  merchant: string
+  naira: bigint
+  usdcMicro: bigint
+  expiresAt: number
+  /** The name the shop gave itself, '' if none. The shop's own words, shown beside its address. */
+  shop: string
+}
+
+function utf8(bytes: Uint8Array): string | null {
+  try {
+    return decodeURIComponent(Array.from(bytes, (b) => `%${b.toString(16).padStart(2, '0')}`).join(''))
+  } catch {
+    return null
+  }
+}
 
 /**
- * Reads the public fields of a charge token (version 1: merchant, reference, naira, micro-USDC,
- * expiry, then a MAC only the server can check). For display before connecting; the ledger and
- * /pay authenticate the token on every call.
+ * Reads the public fields of a charge token: version 1 (merchant, reference, naira, micro-USDC,
+ * expiry) or version 2 (the same, then the shop's name), then a MAC only the server can check.
+ * For display before connecting; the ledger and /pay authenticate the token on every call.
  */
 export function previewCharge(token: string, toBase58: (bytes: Uint8Array) => string): ChargePreview | null {
   let raw: Uint8Array
@@ -243,7 +258,18 @@ export function previewCharge(token: string, toBase58: (bytes: Uint8Array) => st
   } catch {
     return null
   }
-  if (raw.length !== 101 || raw[0] !== 1) return null
+  let shop = ''
+  if (raw[0] === 1) {
+    if (raw.length !== 101) return null
+  } else if (raw[0] === 2 && raw.length > 86) {
+    const len = raw[85] ?? 0
+    if (len > 64 || raw.length !== 86 + len + 16) return null
+    const name = utf8(raw.slice(86, 86 + len))
+    if (name === null) return null
+    shop = name
+  } else {
+    return null
+  }
   const u64 = (at: number) => raw.slice(at, at + 8).reduce((n, b) => (n << 8n) | BigInt(b), 0n)
   const expires = raw.slice(81, 85).reduce((n, b) => n * 256 + b, 0)
   return {
@@ -251,6 +277,7 @@ export function previewCharge(token: string, toBase58: (bytes: Uint8Array) => st
     naira: u64(65),
     usdcMicro: u64(73),
     expiresAt: expires * 1000,
+    shop,
   }
 }
 

@@ -9,6 +9,7 @@ import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { RateStatus } from '@/features/till/rate'
 import { TillKeypad } from '@/features/till/till-keypad'
 import { useNgnRate } from '@/features/till/use-ngn-rate'
+import { useShopName } from '@/features/shop/shop-name'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatNaira, formatRate, formatUsdc, KeyPress, pressKey, usdcMicroForNaira } from '@/utils/money'
@@ -35,6 +36,7 @@ export function TillScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { account, chain } = useSeekerWallet()
+  const shopName = useShopName(account?.address)
   const rate = useNgnRate()
   const [entry, setEntry] = useState('')
 
@@ -58,20 +60,27 @@ export function TillScreen() {
         enabled: true,
         onPress: () => router.push('/wallet'),
       }
-    : rate.kind === 'down'
-      ? { label: 'Can’t charge: no rate', sub: 'Coingecko is unreachable', enabled: false }
-      : rate.kind === 'stale'
-        ? { label: 'Can’t charge: old rate', sub: `The naira rate is ${rate.minutes} min old`, enabled: false }
-        : rate.kind === 'loading'
-          ? { label: 'Getting the rate…', enabled: false }
-          : naira === 0n
-            ? { label: 'Enter a price', sub: 'Customer pays with any Solana token', enabled: false }
-            : {
-                label: `Charge ${formatNaira(naira)}`,
-                sub: 'Customer pays with any Solana token',
-                enabled: true,
-                onPress: () => router.push({ pathname: '/charge', params: { naira: entry } }),
-              }
+    : shopName === null
+      ? {
+          label: 'Name your shop',
+          sub: 'Customers see it before they pay',
+          enabled: true,
+          onPress: () => router.push('/shop'),
+        }
+      : rate.kind === 'down'
+        ? { label: 'Can’t charge: no rate', sub: 'Coingecko is unreachable', enabled: false }
+        : rate.kind === 'stale'
+          ? { label: 'Can’t charge: old rate', sub: `The naira rate is ${rate.minutes} min old`, enabled: false }
+          : rate.kind === 'loading'
+            ? { label: 'Getting the rate…', enabled: false }
+            : naira === 0n
+              ? { label: 'Enter a price', sub: 'Customer pays with any Solana token', enabled: false }
+              : {
+                  label: `Charge ${formatNaira(naira)}`,
+                  sub: 'Customer pays with any Solana token',
+                  enabled: true,
+                  onPress: () => router.push({ pathname: '/charge', params: { naira: entry } }),
+                }
 
   const grey = rate.kind === 'down' || rate.kind === 'stale'
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
@@ -83,15 +92,21 @@ export function TillScreen() {
       <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={account ? `Wallet ${account.address}` : 'Connect a wallet'}
-          onPress={() => router.push('/wallet')}
+          accessibilityLabel={
+            account
+              ? `${shopName ? `Shop ${shopName}` : 'Name your shop'}, paid into ${account.address}`
+              : 'Connect a wallet'
+          }
+          onPress={() => router.push(account ? '/shop' : '/wallet')}
           style={[styles.chip, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
         >
           <View style={[styles.avatar, { backgroundColor: c.avatarBg }]}>
-            <Text style={[styles.avatarText, { color: c.avatarInk }]}>Q</Text>
+            <Text style={[styles.avatarText, { color: c.avatarInk }]}>
+              {shopName ? [...shopName][0]?.toLocaleUpperCase() : 'Q'}
+            </Text>
           </View>
-          <Text style={[styles.chipText, { color: c.ink }]}>
-            {account ? ellipsify(account.address, 4, '…') : 'No wallet yet'}
+          <Text style={[styles.chipText, { color: c.ink }]} numberOfLines={1}>
+            {!account ? 'No wallet yet' : shopName || ellipsify(account.address, 4, '…')}
           </Text>
           {chain.includes('devnet') ? (
             <Text style={[styles.net, { color: c.bannerInk, backgroundColor: c.banner }]}>DEVNET</Text>

@@ -44,12 +44,15 @@ describe('parseChargeBody', () => {
 })
 
 describe('createCharge', () => {
-  it('posts merchant and naira as a string', async () => {
+  it('posts merchant, naira as a string, and the shop name', async () => {
     const fetcher = reply(200, body)
-    await createCharge(body.merchant, 7500n, 'https://srv.test', fetcher)
+    await createCharge(body.merchant, 7500n, 'Chika Barbers', 'https://srv.test', fetcher)
     expect(fetcher).toHaveBeenCalledWith(
       'https://srv.test/api/charge',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ merchant: body.merchant, naira: '7500' }) }),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ merchant: body.merchant, naira: '7500', shop: 'Chika Barbers' }),
+      }),
     )
   })
 
@@ -58,29 +61,32 @@ describe('createCharge', () => {
       [502, 'rate_unavailable'],
       [409, 'rate_stale'],
       [400, 'bad_merchant'],
+      [400, 'bad_shop'],
       [400, 'bad_price'],
     ] as const) {
-      expect(await codeOf(createCharge(body.merchant, 1n, 'https://s', reply(status, { error })))).toBe(error)
+      expect(await codeOf(createCharge(body.merchant, 1n, '', 'https://s', reply(status, { error })))).toBe(error)
     }
   })
 
   it('maps an unknown failure, a non-JSON error page and a malformed success to unexpected', async () => {
-    expect(await codeOf(createCharge(body.merchant, 1n, 'https://s', reply(500, { error: 'boom' })))).toBe('unexpected')
+    expect(await codeOf(createCharge(body.merchant, 1n, '', 'https://s', reply(500, { error: 'boom' })))).toBe(
+      'unexpected',
+    )
     const html = vi.fn(async () => new Response('<html>', { status: 500 })) as unknown as typeof fetch
-    expect(await codeOf(createCharge(body.merchant, 1n, 'https://s', html))).toBe('unexpected')
-    expect(await codeOf(createCharge(body.merchant, 1n, 'https://s', reply(200, { ok: true })))).toBe('unexpected')
+    expect(await codeOf(createCharge(body.merchant, 1n, '', 'https://s', html))).toBe('unexpected')
+    expect(await codeOf(createCharge(body.merchant, 1n, '', 'https://s', reply(200, { ok: true })))).toBe('unexpected')
   })
 
   it('reports a network failure and a timeout distinctly', async () => {
     const offline = vi.fn(async () => {
       throw new TypeError('Network request failed')
     }) as unknown as typeof fetch
-    expect(await codeOf(createCharge(body.merchant, 1n, 'https://s', offline))).toBe('network')
+    expect(await codeOf(createCharge(body.merchant, 1n, '', 'https://s', offline))).toBe('network')
     const hang = ((_: string, init: RequestInit) =>
       new Promise((_r, reject) =>
         init.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
       )) as unknown as typeof fetch
-    expect(await codeOf(createCharge(body.merchant, 1n, 'https://s', hang, 20))).toBe('timeout')
+    expect(await codeOf(createCharge(body.merchant, 1n, '', 'https://s', hang, 20))).toBe('timeout')
   })
 
   it('has words for every failure', () => {

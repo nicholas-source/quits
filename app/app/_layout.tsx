@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="charge" options={{ headerShown: false }} />
         <Stack.Screen name="pay/[token]" options={{ headerShown: false }} />
         <Stack.Screen name="scan" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="shop" options={{ headerShown: false }} />
         <Stack.Screen name="wallet" options={{ title: 'Wallet' }} />
       </Stack>
       <StatusBar style="auto" />
