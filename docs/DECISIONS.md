@@ -85,3 +85,8 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Decision:** The user made `nicholas-source/quits` public, ahead of judging, so Actions minutes on standard runners stop counting against the private-repo allowance ($6.55 of $12 used in nine days).
 **Checked first:** a scan of all commits found no keys, no `internal/` files and no AI attribution; three messages were reworded for accuracy (map in `docs/evidence/sha-map.txt`). No workflow runs on pull requests, so a fork can't reach the secrets; secret-using runs need write access (push to main, workflow_dispatch); the workflow token is read-only. CI artifacts are now downloadable by anyone: the logcat and e2e logs of runs 48336582941, 48363540666 and 48336509285 contain no part of the burner key.
 **Consequences:** competitors can read the code before the deadline. Every commit message, doc and evidence file is public from now on.
+
+## D-016 · UI work moves to the user's phone over wireless debugging · 2026-12-09 · accepted
+**Decision:** The UI pass and the video capture use the user's Redmi Note 11 (Android 13, HyperOS) running a development build over Wireless debugging, with the Mac and the phone both on an MTN MiFi. CI stays the gate and the 360/412 dp capture.
+**Why:** a CI look costs 30–40 min; a dev build reloads a screen change in seconds, and real hardware is what the video should show. No cable fits the Mac (USB-C only) and the phone's hotspot can't host Wireless debugging. A local emulator was ruled out: about 8–10 GB on a disk with 39 GB free.
+**Evidence:** run times of 48384050895 and 48391218147; adb 1.0.41 installed (Homebrew `android-platform-tools`).

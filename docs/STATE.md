@@ -1,9 +1,9 @@
 # State
-_Last verified: 2026-12-09 17:00 UTC_
+_Last verified: 2026-12-09 21:10 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC). M0 closed 2026-12-09. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** the till's "Open your USDC account" step and a payment failing on chain are built but not yet seen on a phone; then the M3 UI-pass items in D-014
+**Next action:** pair the user's Redmi over Wireless debugging (both on the MTN MiFi, VPN paused; steps in D-016 and CONTEXT), build a dev client once on CI, then continue the M3 UI pass on the phone. Then re-run `open_account` (fix c759f12) and the `narrow` 360 dp run, one dispatch at a time (dispatches share a concurrency group)
 **Blocked on:** nothing. Use the VPN for npm installs only (see CONTEXT traps)
 
 ## Works (verified this session)
@@ -17,6 +17,7 @@ _Last verified: 2026-12-09 17:00 UTC_
 | First sale from the app on mainnet: ₦100 paid in SOL, the shop got exactly 73,263 micro-USDC, one signer; receipt sealed on screen | tx 4duo8zHf…, slot 479459531 | E-006 |
 | `/status` reads the SOL paid (1,172,818 lamports) and the memo's −13 bps after bc5f260 | curl of the deployed status, 2026-12-09 | E-006 |
 | E2E on push 25/25: checkout, scanner, shop name, decline, signed-not-sent, unseen send | run 48363522428 | PLAN M1 |
+| UI pass batch 1: customer slip on paper, NOT TAKEN / NOT SENT / EXPIRED stamps, Back on dead ends, bound with %, day slip edge, name preview above keyboard; 25/25 | run 48384050895 | E-009 |
 | Both receipts on a confirmed sale: customer copy on the checkout, the shop's receipt on the till, corrected "paid" and market check | tx 38Lfyf…, slot 479495844 | E-008 |
 
 ## Deployed
@@ -26,7 +27,7 @@ _Last verified: 2026-12-09 17:00 UTC_
 | Repo + CI | GitHub, public since 2026-12-09 | https://github.com/nicholas-source/quits | 2026-12-09 |
 
 ## Built but not verified on Android
-- The till's "Open your USDC account" step (the e2e wallet's account already exists)
+- The till's "Open your USDC account" step: first run failed on a stale blockhash, nothing spent (E-009); fixed in c759f12, not re-run
 - A sent payment failing on chain, and the slow-confirmation exit on the checkout
 - Scanner reading a real QR through the camera (the e2e checks permission, torch and close only)
 

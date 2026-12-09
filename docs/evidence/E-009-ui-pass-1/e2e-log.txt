@@ -1,0 +1,51 @@
+=== preflight ===
+  app:    com.quits.pos
+  wallet: com.solana.mobilewalletadapter.fakewallet
+  baseline: disconnected
+
+=== flows ===
+  PASS   connect binds an account
+  PASS   balance is read
+  PASS   sign message reports success
+  PASS   sign in reports success
+  PASS   cluster switches to testnet
+  PASS   cluster switches back to mainnet
+  PASS   disconnect clears the account
+
+=== wallet-side failures ===
+  PASS   declined authorization (text="Connection declined")
+  PASS   wallet internal error (text="Something went wrong")
+  PASS   unsupported cluster (text="Something went wrong")
+  PASS   invalid payload (text="Something went wrong")
+
+=== till and charge ===
+  PASS   the shop names itself once, and the till shows the name
+  PASS   till prices ₦7,500 at the live rate
+  PASS   charge prints a Solana Pay QR the server accepts
+  PASS   the code names the shop to any wallet ("label":"Kemi Provisions · Quits")
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+         (ui dump failed: ERROR: could not get idle state. )
+  PASS   checkout reads the charge: Kemi Provisions asks for ₦7,500
+  PASS   checkout asks the server about the wallet and says nothing here can pay (None of your tokens can pay)
+  PASS   checkout voids an expired price (Ask the shop for a new code)
+  PASS   the price hold expires and voids the code
+
+=== scanner ===
+  PASS   scanner asks for the camera before using it
+  PASS   allowed, the scanner opens the camera
+  PASS   closing the scanner returns to the till
+
+=== signing ===
+         (Seeker Connect card: Request declined; closed)
+  PASS   declined in the wallet: the checkout says nothing was sent
+         (Seeker Connect card: Request declined; closed)
+  PASS   the wallet signs but does not submit: the checkout says nothing was sent, the server still waits
+  PASS   a send the chain never saw stays unconfirmed: no receipt, the server still waits
+
+=== 25 passed, 0 failed ===

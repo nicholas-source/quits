@@ -84,3 +84,8 @@ touching an integration.
 - **Token account rent on mainnet is 1,488,440 lamports, not 2,039,280.** Read from the E-006 sale's balances (2026-12-09). Never hard-code rent; read it from the transaction or `getMinimumBalanceForRentExemption`.
 - **The Memo program logs two lines:** `Program log: Memo (len 33)` and then `Program log: <text>`, unquoted. Parsers that expect `Memo (len N): "<text>"` read nothing (E-006).
 - **Jupiter's swap needs the payer's own USDC account even when `destinationTokenAccount` is the shop's.** The swap instruction lists it (account 3 of ~26), with shared accounts on or off; without it Jupiter fails with custom error 6025. Corrects an earlier line here that said the swap never touched it. It is empty after the swap, so a `closeAccount` appended after the swap returns its 1,488,440 lamports to the payer in the same transaction, and the shop still gets the exact USDC: verified for SOL input only (E-007). Unverified for token inputs: no recent WIF/BONK/JUP signer lacked a USDC account.
+
+## Traps found 2026-12-09 (UI pass)
+- **A transaction read at screen load goes stale.** A blockhash is accepted for about a minute; the till's open-account step signed one fetched at load and Solana refused it (`BlockhashNotFound`, run 48378297505). Fetch the transaction at the tap, as the checkout does.
+- **Android draws a one-side dashed border unreliably.** Draw dashes as an SVG line (`Perforation` in `app/features/charge/paper.tsx`).
+- **Wireless debugging needs the phone on Wi-Fi.** A phone sharing its own hotspot can't use it. On Xiaomi HyperOS: Developer options open by tapping "OS version" 7 times; they live under Settings → Additional settings; "Install via USB" and "USB debugging (Security settings)" may require a Mi account.
