@@ -108,6 +108,11 @@ jobs:
           chmod +x gradlew
           ./gradlew :fakewallet:assembleV1Debug --no-daemon -q
           rm fakewallet/local.properties
+          # Gradle's Kotlin compile daemon outlives --no-daemon; left running it competes with the
+          # emulator for CPU and memory (run 48280419451: the launcher stopped responding throughout).
+          ./gradlew --stop -q || true
+          pkill -f KotlinCompileDaemon || true
+          pkill -f GradleDaemon || true
           apk=$(find fakewallet/build/outputs/apk -name 'fakewallet-v1-debug.apk' | head -1)
           [ -n "$apk" ] || { echo 'no fakewallet-v1-debug.apk was built'; exit 1; }
           cp "$apk" "$GITHUB_WORKSPACE/build/fakewallet-v1-debug.apk"
