@@ -103,8 +103,9 @@ sc_close() { tap 'text="Close"' >/dev/null 2>&1; sleep 2; }
 
 ensure_disconnected() {
   app_front
-  for _ in 1 2 3 4; do
-    snap
+  for _ in 1 2 3 4 5 6; do
+    # A slow emulator's own launcher can raise "isn't responding" over the app (run 48211514898).
+    snap; dismiss_anr
     if sc_card;                  then sc_close; continue; fi
     if hasg "$DISCONNECTED" && ! hasg "$CONNECTED"; then return 0; fi
     if in_wallet;                then tap 'id/btn_decline"'   >/dev/null 2>&1; sleep 2; app_front; continue; fi
