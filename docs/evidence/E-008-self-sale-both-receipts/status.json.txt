@@ -1,0 +1,15 @@
+# GET /status for the self-sale charge, read 2026-12-09T18:31:52Z
+{
+  "state": "confirmed",
+  "signature": "38Lfyf4kSpiyT6SBobk3GBeCP7p7UXjkyqtgaWdkywbRPmcmX2uKdoXc3rjEdT2524QyCKQjvjSvg7KzGXhUZwjw",
+  "usdcMicro": "73279",
+  "payer": "GKntGsNcSwiUPmtrz6LnHfBugdykJ2ewR5Vsh6n43qxe",
+  "confirmedAt": "2026-12-09T18:22:30.000Z",
+  "paid": {
+    "mint": "So11111111111111111111111111111111111111112",
+    "symbol": "SOL",
+    "amount": "1180770",
+    "decimals": 9
+  },
+  "premiumBps": 8
+}

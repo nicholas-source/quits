@@ -1,0 +1,9 @@
+ job-status: success
+ job-status: success
+ PASS   connect binds an account
+        charge: https://quits-flax.vercel.app/status/AuOvo8L7J54YLMqfbsavNnxhOBDHdZZoDsOO1jMrCKk7HPLcuzzyHPMMnbalQNTcLg1bFTlxFluqD6JY3G1nZPQAAAAAAAAAZAAAAAAAAR4_axmcsw9LZW1pIFByb3Zpc2lvbnM0KzOSSaGiTS-TZ0Hqc6CU
+        status: {"state":"confirmed","signature":"38Lfyf4kSpiyT6SBobk3GBeCP7p7UXjkyqtgaWdkywbRPmcmX2uKdoXc3rjEdT2524QyCKQjvjSvg7KzGXhUZwjw","usdcMicro":"73279","payer":"GKntGsNcSwiUPmtrz6LnHfBugdykJ2ewR5Vsh6n43qxe","confirmedAt":"2026-12-09T18:22:30.000Z","paid":{"mint":"So11111111111111111111111111111111111111112","symbol":"SOL","amount":"1180770","decimals":9},"premiumBps":8}
+ PASS   self sale confirmed on chain: "signature":"38Lfyf4kSpiyT6SBobk3GBeCP7p7UXjkyqtgaWdkywbRPmcmX2uKdoXc3rjEdT2524QyCKQjvjSvg7KzGXhUZwjw"
+ PASS   the customer's receipt seals on the checkout
+ PASS   the till's charge screen turns into the shop's receipt
+emulator + Fake Wallet	Run reactivecircus/android-emulator-runner@v2.38.0	2026-12-09T18:24:11.5393596Z === 4 passed, 0 failed ===

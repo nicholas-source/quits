@@ -50,19 +50,19 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Decision:** The app's network list starts with Solana mainnet (`api.mainnet-beta.solana.com`), then devnet, localnet and testnet. The till, the checkout and the status read-back all act on mainnet.
 **Alternatives:** Keep the template's devnet default. Every payment the server builds is a mainnet transaction (Jupiter routes and mainnet USDC exist only there), so a wallet left on devnet would be asked to sign for the wrong cluster.
 **Consequences:** The e2e cluster step now switches back to mainnet instead of devnet. Balance reads in CI use the public mainnet RPC, which is rate-limited; if that flakes, give CI its own RPC through an env var, never a bundled key.
-**Evidence:** app gate 2026-12-08 (vitest 91/91, lint and tsc clean), commit d8728e6.
+**Evidence:** app gate 2026-12-08 (vitest 91/91, lint and tsc clean), commit c21fac5.
 
 ## D-010 · The checkout ledger answers within 10 s and prices at most 50 holdings · 2026-12-09 · accepted
 **Decision:** `/options` runs every step against one 10 s deadline. Known tokens (USDC, SOL and the D-008 order) are priced first, then other holdings up to 50 in total; Coingecko batches go out in parallel. Anything not reached in time is shown as "Not checked", never as refused or fair.
 **Alternatives:** Price every holding. Wallets with hundreds of tokens took 14–39 s because the batches ran one after another, past what a customer at a till will wait.
 **Consequences:** A long-tail token past the 50th is not offered until the customer chooses it. Revisit if a demo wallet needs it.
-**Evidence:** E-005; server tests 69/69 (commits 58b93e1, 300ec70).
+**Evidence:** E-005; server tests 69/69 (commits 51933be, 3beb848).
 
 ## D-011 · Patch Seeker Connect 0.2.0 instead of waiting for upstream · 2026-12-09 · accepted
 **Decision:** `app/patches/@solana-mobile+seeker-connect-react-native+0.2.0.patch`, applied by `postinstall: patch-package --error-on-fail`, wraps the Compose button in a FrameLayout that adds the ComposeView only while attached to a window.
 **Alternatives:** Drop the Seeker Connect button for a plain one, which loses the native Seeker sign-in; or wait for an upstream fix with no date.
 **Consequences:** Pinned to 0.2.0: an upgrade must re-check or drop the patch. The pushed checkout screen no longer crashes with "Cannot locate windowRecomposer".
-**Evidence:** E-004 (logcat clean), commits 5aea7b9, 24dda3b.
+**Evidence:** E-004 (logcat clean), commits b58349f, d8d7c35.
 
 ## D-012 · The signing e2e runs on a burner key and never sends · 2026-12-09 · accepted
 **Decision:** CI builds Fake Wallet v2.1.1 from source with the burner key (secret `QUITS_BURNER_KEY`). The e2e pays a fresh ₦100 charge for another shop and answers the wallet three ways: decline, sign but fail to submit, and sign and claim a send that never happened. The checkout must say nothing was sent, show the wallet's error, and keep the claimed send unconfirmed with no receipt while the server still reads the charge as waiting. Nothing reaches the chain. Without the secret, the stock wallet is used and the section prints SKIP rather than passing.
@@ -79,4 +79,4 @@ Append-only. To change a decision, add a new entry that supersedes it.
 ## D-014 · Design-review dispositions for M1 · 2026-12-09 · accepted
 **Decision:** Fixed now: merchant connect inline (the template wallet screen stays, reachable only by its deep link, for the wallet-protocol e2e); a payment that fails on chain returns the customer to the ledger, and a slow confirmation can be left; the Scan/Sign/Settled bar is removed (the till only sees confirmed transactions, so Sign could never light); Coingecko attribution is linked on the slip and under the token list; the shop's receipt is worded for the shop. Deferred to the UI pass (M3): the customer slip and NOT TAKEN rows, the day slip edge, the "at most" bound, distinct declined/not-submitted shapes, the name screen's keyboard clipping, empty and expired actions, captures at 360 dp.
 **Exception (DESIGN.md):** USDC shows all six decimals on the till, slip and checkout, not two. "Exactly 0.073263 USDC" is the claim; rounding it would hide what is exact.
-**Evidence:** the review report (14 findings) in this session; commits ee17e94, 60e1952, 8701544, 11b707e.
+**Evidence:** the review report (14 findings) in this session; commits 35faa1f, 071f34a, fb5de37, 4fe8364.
