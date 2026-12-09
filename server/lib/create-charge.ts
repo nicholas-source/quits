@@ -1,4 +1,4 @@
-import { CHARGE_TTL_S, encodeCharge, newReference, parseAddress, payLink } from './charge.js'
+import { CHARGE_TTL_S, encodeCharge, newReference, parseAddress, parseShopName, payLink } from './charge.js'
 import { MAX_NAIRA, usdcMicroForNaira } from './money.js'
 import type { NgnRate } from './rate.js'
 
@@ -8,6 +8,8 @@ export const RATE_MAX_AGE_MS = 5 * 60_000
 export type ChargeResult = {
   reference: string
   merchant: string
+  /** The shop's name as signed into the link; '' when none was given. */
+  shop: string
   naira: string
   usdcMicro: string
   ngnPerUsdc: string
@@ -29,9 +31,11 @@ export type Deps = {
 
 /** Prices a sale at the live rate and signs it into a Solana Pay link. Money is never a float here. */
 export async function createCharge(input: unknown, deps: Deps): Promise<ChargeResult | ChargeFailure> {
-  const body = (input ?? {}) as { merchant?: unknown; naira?: unknown }
+  const body = (input ?? {}) as { merchant?: unknown; naira?: unknown; shop?: unknown }
   const merchant = parseAddress(body.merchant)
   if (!merchant) return { status: 400, error: 'bad_merchant' }
+  const shop = parseShopName(body.shop)
+  if (shop === null) return { status: 400, error: 'bad_shop' }
   if (typeof body.naira !== 'string' || !/^[1-9]\d{0,8}$/.test(body.naira))
     return { status: 400, error: 'bad_price' }
   const naira = BigInt(body.naira)
@@ -53,13 +57,14 @@ export async function createCharge(input: unknown, deps: Deps): Promise<ChargeRe
   const expires = Math.floor(now / 1000) + CHARGE_TTL_S
   let token: string
   try {
-    token = encodeCharge({ merchant, reference, naira, usdcMicro, expires }, deps.env)
+    token = encodeCharge({ merchant, reference, naira, usdcMicro, expires, shop }, deps.env)
   } catch (error) {
     return { status: 500, error: 'not_configured', detail: String(error) }
   }
   return {
     reference,
     merchant,
+    shop,
     naira: naira.toString(),
     usdcMicro: usdcMicro.toString(),
     ngnPerUsdc: rate.ngnPerUsdc,

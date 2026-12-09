@@ -45,10 +45,12 @@ export function OPTIONS() {
 }
 
 export function GET(request: Request) {
-  const { failure } = chargeFrom(request)
+  const { charge, failure } = chargeFrom(request)
   if (failure) return failure
   const origin = process.env.PUBLIC_ORIGIN ?? new URL(request.url).origin
-  return Response.json({ label: 'Quits', icon: `${origin}/quits-icon.png` }, { headers })
+  // The wallet shows the label as who is asking: the shop's own name, else Quits.
+  const label = charge.shop ? `${charge.shop} · Quits` : 'Quits'
+  return Response.json({ label, icon: `${origin}/quits-icon.png` }, { headers })
 }
 
 const STATUS: Record<string, number> = {

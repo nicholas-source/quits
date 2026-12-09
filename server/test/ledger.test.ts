@@ -18,6 +18,7 @@ const charge: Charge = {
   naira: 7500n,
   usdcMicro: 5_485_514n,
   expires: NOW / 1000 + 120,
+  shop: '',
 }
 const merchantAta = getAssociatedTokenAddressSync(
   new PublicKey(USDC),

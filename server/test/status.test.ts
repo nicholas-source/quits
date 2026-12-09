@@ -12,6 +12,7 @@ const charge: Charge = {
   naira: 7500n,
   usdcMicro: 5_489_623n,
   expires: NOW / 1000 + 60,
+  shop: '',
 }
 const payer = key()
 

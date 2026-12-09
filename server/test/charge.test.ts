@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   ChargeError,
@@ -5,7 +6,9 @@ import {
   encodeCharge,
   newReference,
   parseAddress,
+  parseShopName,
   payLink,
+  readCharge,
 } from '../lib/charge.js'
 import { createCharge, type Deps } from '../lib/create-charge.js'
 import { usdcMicroForNaira } from '../lib/money.js'
@@ -35,12 +38,37 @@ describe('charge token', () => {
     naira: 7500n,
     usdcMicro: 5_485_438n,
     expires: NOW / 1000 + 120,
+    shop: '',
   }
 
   it('round-trips every field and stays short', () => {
     const token = encodeCharge(charge, env)
-    expect(token.length).toBe(135)
+    expect(token.length).toBe(136)
     expect(decodeCharge(token, NOW, env)).toEqual(charge)
+  })
+
+  it('carries the shop name under the seal', () => {
+    const named = { ...charge, shop: 'Mama Ngozi Provisions' }
+    const token = encodeCharge(named, env)
+    expect(decodeCharge(token, NOW, env)).toEqual(named)
+    const raw = Buffer.from(token, 'base64url')
+    raw[86] = 'N'.charCodeAt(0) // rename the shop without the secret
+    expect(() => decodeCharge(raw.toString('base64url'), NOW, env)).toThrow(new ChargeError('forged'))
+  })
+
+  it('keeps the longest name within a QR-friendly length', () => {
+    const shop = 'é'.repeat(31) + 'a' // 32 characters, 63 bytes
+    expect(parseShopName(shop)).toBe(shop)
+    expect(parseShopName('Ọ'.repeat(22))).toBeNull() // 22 characters, but 66 bytes
+    expect(encodeCharge({ ...charge, shop }, env).length).toBeLessThanOrEqual(222)
+  })
+
+  it('still reads a version 1 token, without a name', () => {
+    const body = Buffer.alloc(85)
+    body.writeUInt8(1, 0)
+    Buffer.from(encodeCharge(charge, env), 'base64url').subarray(1, 85).copy(body, 1)
+    const mac = createHmac('sha256', env.CHARGE_SECRET).update(body).digest().subarray(0, 16)
+    expect(readCharge(Buffer.concat([body, mac]).toString('base64url'), env)).toEqual(charge)
   })
 
   it('refuses a token whose price was changed', () => {
@@ -63,6 +91,17 @@ describe('charge token', () => {
     for (const bad of ['', 'abc', 'not a token!', 'A'.repeat(135)]) {
       expect(() => decodeCharge(bad, NOW, env)).toThrow(ChargeError)
     }
+  })
+
+  it('cleans a shop name, and refuses one it cannot print', () => {
+    expect(parseShopName(undefined)).toBe('')
+    expect(parseShopName('   ')).toBe('')
+    expect(parseShopName('  Chika   Barbers ')).toBe('Chika Barbers')
+    expect(parseShopName('Iya Bọ́lá Foods')).toBe('Iya Bọ́lá Foods'.normalize('NFC'))
+    expect(parseShopName('a'.repeat(33))).toBeNull()
+    expect(parseShopName('Shop\u202Eevil')).toBeNull()
+    expect(parseShopName('Shop\u0000')).toBeNull()
+    expect(parseShopName(42)).toBeNull()
   })
 
   it('will not sign without a configured secret', () => {
@@ -90,6 +129,21 @@ describe('createCharge', () => {
       reference: r.reference,
       naira: 7500n,
       usdcMicro: 5_485_438n,
+    })
+  })
+
+  it('signs the shop name into the link, and refuses one it cannot print', async () => {
+    const r = await createCharge({ merchant: MERCHANT, naira: '7500', shop: ' Chika  Barbers ' }, deps())
+    if ('error' in r) throw new Error(r.error)
+    expect(r.shop).toBe('Chika Barbers')
+    expect(decodeCharge(r.link.replace('solana:https://quits.test/pay/', ''), NOW, env).shop).toBe(
+      'Chika Barbers',
+    )
+    expect(
+      await createCharge({ merchant: MERCHANT, naira: '7500', shop: 'x'.repeat(40) }, deps()),
+    ).toMatchObject({
+      status: 400,
+      error: 'bad_shop',
     })
   })
 
