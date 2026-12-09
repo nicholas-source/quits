@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle } from 'react-native-svg'
+import Svg, { Path } from 'react-native-svg'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { RateStatus } from '@/features/till/rate'
@@ -99,15 +99,20 @@ export function TillScreen() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Wallet and settings"
-          onPress={() => router.push('/wallet')}
-          style={[styles.round, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
+          accessibilityLabel="Pay a shop: scan its code"
+          onPress={() => router.push('/scan')}
+          style={[styles.chip, styles.payChip, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
         >
           <Svg width={16} height={16} viewBox="0 0 16 16">
-            <Circle cx={3} cy={8} r={1.4} fill={c.ink} />
-            <Circle cx={8} cy={8} r={1.4} fill={c.ink} />
-            <Circle cx={13} cy={8} r={1.4} fill={c.ink} />
+            <Path
+              d="M1.5 5V3a1.5 1.5 0 0 1 1.5-1.5h2M11 1.5h2A1.5 1.5 0 0 1 14.5 3v2M14.5 11v2a1.5 1.5 0 0 1-1.5 1.5h-2M5 14.5H3A1.5 1.5 0 0 1 1.5 13v-2M4.5 8h7"
+              stroke={c.ink}
+              strokeWidth={1.5}
+              fill="none"
+              strokeLinecap="round"
+            />
           </Svg>
+          <Text style={[styles.chipText, { color: c.ink }]}>Pay</Text>
         </Pressable>
       </View>
 
@@ -207,7 +212,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     overflow: 'hidden',
   },
-  round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  payChip: { paddingLeft: 12, paddingRight: 14 },
   amountBlock: { paddingHorizontal: 24, paddingTop: 44 },
   label: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5 },
   amountRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12 },
