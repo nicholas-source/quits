@@ -19,6 +19,7 @@ import {
   Ledger,
   Line,
   previewCharge,
+  refusalText,
   requestPayment,
 } from '@/features/checkout/checkout-client'
 import { Receipt } from '@/features/receipt/receipt'
@@ -435,9 +436,11 @@ function Chosen({ c, line }: { c: Palette; line: Line }) {
             </Text>
             <Text style={[styles.payUnit, { color: c.text2 }]}>{line.symbol}</Text>
           </View>
-          <Text style={[styles.atMost, { color: c.text3 }]}>
-            {`At most ${formatToken(v.maxIn, line.decimals)} if the price moves while you sign`}
-          </Text>
+          {v.maxIn > v.need && (
+            <Text style={[styles.atMost, { color: c.text3 }]}>
+              {`At most ${formatToken(v.maxIn, line.decimals)} if the price moves while you sign`}
+            </Text>
+          )}
           <View style={[styles.fair, { borderTopColor: c.tileEdge }]}>
             <View style={[styles.okDot, { backgroundColor: c.ok }]}>
               <Svg width={12} height={12} viewBox="0 0 12 12">
@@ -449,7 +452,11 @@ function Chosen({ c, line }: { c: Palette; line: Line }) {
                 <Text style={{ color: c.ink, fontFamily: fonts.semibold }}>
                   {line.symbol === 'USDC' ? 'Straight in USDC.' : 'Fair price.'}
                 </Text>
-                {line.symbol === 'USDC' ? ' No swap needed.' : ` ${formatPremium(v.premiumBps)} the Coingecko market.`}
+                {line.symbol === 'USDC'
+                  ? ' No swap needed.'
+                  : v.premiumBps === 0
+                    ? ' At the Coingecko market price.'
+                    : ` ${formatPremium(v.premiumBps)} the Coingecko market.`}
               </Text>
               <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(COINGECKO)} hitSlop={8}>
                 <Text style={[styles.attr, { color: c.text3 }]}>
@@ -476,13 +483,16 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
       {lines.map((l, i) => {
         const v = l.verdict
         const can = selectable(l)
+        const refusal = refusalText(l)
         const sub = v.ok
           ? l.symbol === 'USDC'
             ? 'No swap'
-            : `${formatPremium(v.premiumBps)} market`
+            : v.premiumBps === 0
+              ? 'At market'
+              : `${formatPremium(v.premiumBps)} market`
           : v.reason === 'not_checked'
             ? 'Not checked yet · tap to check'
-            : `Can’t pay: ${v.message}`
+            : refusal.text
         return (
           <Pressable
             key={l.mint}
@@ -499,7 +509,10 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
             <TokenMark c={c} line={l} size={28} />
             <View style={styles.shrink}>
               <Text style={[styles.oSym, { color: can ? c.ink : c.text2 }]}>{l.symbol}</Text>
-              <Text style={[styles.oSub, { color: v.ok || can ? c.text2 : c.no }]} numberOfLines={v.ok ? 1 : 3}>
+              <Text
+                style={[styles.oSub, { color: v.ok || can || !refusal.serious ? c.text2 : c.no }]}
+                numberOfLines={v.ok ? 1 : 3}
+              >
                 {sub}
               </Text>
             </View>

@@ -4,6 +4,7 @@ import {
   fetchLedger,
   fromBase64,
   parseLedger,
+  refusalText,
   previewCharge,
   requestPayment,
   tokenFromLink,
@@ -169,5 +170,25 @@ describe('previewCharge', () => {
       expiresAt: Date.parse('2026-12-08T19:57:07.000Z'),
     })
     expect(previewCharge('short', (b) => String(b.length))).toBeNull()
+  })
+})
+
+describe('refusalText', () => {
+  const line = (reason: string, heldNaira: bigint | null, message = 'No market can swap X.') =>
+    ({ heldNaira, verdict: { ok: false as const, reason, message } }) as Parameters<typeof refusalText>[0]
+
+  it('says a small balance briefly and quietly, without repeating the price', () => {
+    expect(refusalText(line('insufficient_funds', 49n))).toEqual({ text: 'Only ₦49 held', serious: false })
+  })
+
+  it('keeps the server’s reason, marked serious, for a real refusal', () => {
+    expect(refusalText(line('no_route', 120_000n))).toEqual({ text: 'Can’t pay: No market can swap X.', serious: true })
+  })
+
+  it('falls back to the server’s reason when the naira value is unknown', () => {
+    expect(refusalText(line('insufficient_funds', null, 'Not enough.'))).toEqual({
+      text: 'Can’t pay: Not enough.',
+      serious: false,
+    })
   })
 })

@@ -1,3 +1,4 @@
+import { formatNaira } from '@/utils/money'
 import { QUITS_API } from '@/features/till/rate'
 
 /** The ledger checks up to six routes and simulates each, so it gets longer than a plain call. */
@@ -251,4 +252,19 @@ export function previewCharge(token: string, toBase58: (bytes: Uint8Array) => st
     usdcMicro: u64(73),
     expiresAt: expires * 1000,
   }
+}
+
+/**
+ * What a refused line says in the list. Too small a balance is ordinary, so it is short and not
+ * marked serious; a refusal for a reason (no market, a route worse than market) keeps the server's
+ * words and is marked serious.
+ */
+export function refusalText(line: Pick<Line, 'heldNaira' | 'verdict'>): { text: string; serious: boolean } {
+  const v = line.verdict
+  if (v.ok) return { text: '', serious: false }
+  if (v.reason === 'insufficient_funds')
+    return line.heldNaira === null
+      ? { text: `Can’t pay: ${v.message}`, serious: false }
+      : { text: `Only ${formatNaira(line.heldNaira)} held`, serious: false }
+  return { text: `Can’t pay: ${v.message}`, serious: true }
 }
