@@ -37,7 +37,7 @@ export function ChargeScreen() {
   const c = useColorScheme() === 'light' ? day : night
   const isDay = c === day
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
   const router = useRouter()
   const { account } = useSeekerWallet()
   // The shop this sale pays into, fixed by its first charge. A wallet connected afterwards (a
@@ -158,7 +158,9 @@ export function ChargeScreen() {
     setAttempt((n) => n + 1)
   }
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
-  const dial = Math.min(300, width - 60)
+  // The slip and the footer need about 560 dp below the dial; on a short screen the dial gives way,
+  // or an expired slip runs under Cancel (seen at 360 x 800 dp).
+  const dial = Math.max(220, Math.min(300, width - 60, height - 560))
   const trouble = state.kind === 'ready' && (misses >= MISSES_SHOWN || failedOnChain)
   const grey = state.kind === 'failed' || expired || short
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night

@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Path } from 'react-native-svg'
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { useSeekerWallet, WrongAccountError } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
@@ -451,10 +451,22 @@ function Frame({
   )
 }
 
+const FADE = 28
+
 function Foot({ c, primary }: { c: Palette; primary: Primary }) {
   const insets = useSafeAreaInsets()
   return (
     <View style={[styles.foot, { paddingBottom: insets.bottom + 14 }]}>
+      {/* Content scrolls under the footer: a short fade says there is more, instead of a hard cut. */}
+      <Svg style={styles.fade} width="100%" height={FADE} pointerEvents="none">
+        <Defs>
+          <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
+            <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={FADE} fill="url(#fade)" />
+      </Svg>
       <PrimaryButton c={c} primary={primary} />
     </View>
   )
@@ -716,4 +728,5 @@ const styles = StyleSheet.create({
   noticeTitle: { fontFamily: fonts.semibold, fontSize: 17 },
   noticeText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
   foot: { paddingHorizontal: 12, paddingTop: 8 },
+  fade: { position: 'absolute', top: -FADE, left: 0, right: 0 },
 })

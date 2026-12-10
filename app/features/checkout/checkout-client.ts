@@ -219,7 +219,7 @@ export function checkoutErrorText(code: CheckoutErrorCode): string {
     case 'already_paid':
       return 'This sale has already been paid.'
     case 'own_shop':
-      return 'This is the shop’s own wallet, so it can’t pay its own sale. Connect the customer’s wallet.'
+      return 'It can’t pay its own sale. Connect the customer’s wallet.'
     case 'upstream':
       return 'Quits couldn’t reach Coingecko, Jupiter or the chain to check your tokens.'
     case 'timeout':
