@@ -194,10 +194,12 @@ wait_ocr() {  # <extended regex> [timeout_s]: the checkout's clock ticks, so it 
   local end=$(( SECONDS + ${2:-30} ))
   while [ "$SECONDS" -lt "$end" ]; do
     OCR_SEEN=$(ocr_text)
-    if echo "$OCR_SEEN" | grep -qE "$CARD_RE" && echo "$OCR_SEEN" | grep -q 'Close'; then
+    if echo "$OCR_SEEN" | grep -qE "$CARD_RE"; then
       CARD_SEEN=$(echo "$OCR_SEEN" | grep -oE "$CARD_RE" | head -1)
       echo "         (Seeker Connect card: $CARD_SEEN; closed)"
-      tap_button '^Close$' >/dev/null 2>&1; sleep 2; continue
+      # At 360 dp OCR can read the card's text but miss its Close button; Back closes it too.
+      tap_button '^Close$' >/dev/null 2>&1 || $ADB shell input keyevent KEYCODE_BACK
+      sleep 2; continue
     fi
     echo "$OCR_SEEN" | grep -qE "$1" && return 0
     sleep 2
@@ -212,7 +214,15 @@ tap_button() {  # taps the screen's primary button, found by the first word of i
   set -- $c
   $ADB shell input tap $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
 }
+close_wallet_dialog() {  # a Seeker Connect card left over from the last round would cover the next checkout
+  if ocr_text | grep -qE "$CARD_RE|Connection lost"; then
+    tap_button '^Close$' >/dev/null 2>&1 || $ADB shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+}
+
 new_checkout() {  # a fresh ₦100 charge from the live server, opened in the checkout
+  close_wallet_dialog
   local link
   link=$(curl -s -m 20 -X POST "${QUITS_API:-https://quits-flax.vercel.app}/api/charge" -H 'content-type: application/json' \
     -d "{\"merchant\":\"$SIGN_SHOP\",\"naira\":\"100\",\"shop\":\"$SHOP_NAME\"}" | grep -oE 'solana:https://[^"]+')
@@ -611,10 +621,16 @@ $ADB shell am start -a android.intent.action.VIEW -d "quits://" "$APP" >/dev/nul
 for k in 7 5 00; do tap "content-desc=\"$k\"" >/dev/null 2>&1; sleep 0.5; done
 if wait_for 'text="Charge ₦7,500"' 20; then
   ok "till prices ₦7,500 at the live rate"; shot 10-till-night
-  tap 'text="Charge ₦7,500"' >/dev/null 2>&1
+  # The tap finds the button through a UI dump, which a busy emulator can refuse ("could not get
+  # idle state", the 360 dp run 48575267791), so it is tried again until the charge's QR shows.
+  got_qr=1
+  for _ in 1 2 3; do
+    tap 'text="Charge ₦7,500"' >/dev/null 2>&1
+    if wait_qr 20; then got_qr=0; break; fi
+  done
   if ! command -v zbarimg >/dev/null; then
     bad "charge prints a Solana Pay QR" "zbarimg is not installed, so the QR cannot be read"; shot 12-charge-unread
-  elif wait_qr 25 && charge_waiting; then
+  elif [ "$got_qr" -eq 0 ] && charge_waiting; then
     ok "charge prints a Solana Pay QR the server accepts"; sleep 1; shot 12-charge-night
     label=$(curl -s -m 20 "${QR_LINK#solana:}" | grep -oE '"label":"[^"]*"')
     [ "$label" = "\"label\":\"$SHOP_NAME · Quits\"" ] && ok "the code names the shop to any wallet ($label)" \
