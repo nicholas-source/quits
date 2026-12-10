@@ -301,7 +301,11 @@ export function CheckoutScreen({ token }: { token: string }) {
     }
   }
 
-  const grey = expired || phase.kind === 'failed' || phase.kind === 'refused' || phase.kind === 'settled'
+  // Refusals take the grey light, as on the till: expired, failed, refused, settled short, and a
+  // wallet with nothing that can pay.
+  const nothingPays = phase.kind === 'ledger' && !chosen
+  const grey =
+    expired || nothingPays || phase.kind === 'failed' || phase.kind === 'refused' || phase.kind === 'settled'
 
   return (
     <Frame c={c} isDay={isDay} grey={grey}>
