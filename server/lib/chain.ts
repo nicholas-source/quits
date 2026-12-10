@@ -1,4 +1,4 @@
-import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token'
+import { getAssociatedTokenAddressSync, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import {
   type AddressLookupTableAccount,
   Connection,
@@ -6,6 +6,7 @@ import {
   type VersionedTransaction,
 } from '@solana/web3.js'
 import { type Chain, type Holding, TOKEN_ACCOUNT_BYTES } from './build-payment.js'
+import type { SalesDeps, ShopTx } from './sales.js'
 import type { Paid, StatusDeps } from './status.js'
 
 const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com'
@@ -219,6 +220,37 @@ export function statusChain(env = process.env): Pick<StatusDeps, 'signatures' | 
         paid: spentBy(meta, payer),
         premiumBps: memoPremium(meta.logMessages),
       }
+    },
+  }
+}
+
+/** Mainnet reads for the shop's sales list, at `confirmed` commitment. */
+export function salesChain(env = process.env): SalesDeps {
+  const conn = new Connection(env.SOLANA_RPC_URL || PUBLIC_RPC, 'confirmed')
+  return {
+    async signatures(merchant, limit, before) {
+      const ata = getAssociatedTokenAddressSync(new PublicKey(USDC_MINT), new PublicKey(merchant), true)
+      const sigs = await timed(
+        conn.getSignaturesForAddress(ata, before ? { limit, before } : { limit }, 'confirmed'),
+        'sales lookup',
+      )
+      return sigs.map((s) => ({ signature: s.signature, err: s.err }))
+    },
+    async transactions(signatures) {
+      const txs = await timed(
+        conn.getTransactions(signatures, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 }),
+        'transactions',
+      )
+      return txs.map((tx, i): ShopTx | null =>
+        tx?.meta
+          ? {
+              signature: signatures[i] ?? '',
+              blockTime: tx.blockTime ?? null,
+              payer: tx.transaction.message.staticAccountKeys[0]?.toBase58() ?? '',
+              meta: tx.meta as SaleMeta,
+            }
+          : null,
+      )
     },
   }
 }
