@@ -113,3 +113,8 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Changes the plan:** the plan item said "silent under do-not-disturb". expo-audio exposes no do-not-disturb control, and whether Android's do-not-disturb mutes media sound depends on the phone's settings. Following the ringer is the nearest honest behaviour without a notification channel. Revisit if the user wants do-not-disturb specifically.
 **Also:** Share appears on the shop's copy of a receipt too, not only the customer's, so a shopkeeper can send a receipt to a customer who asks.
 
+## D-021 · Customers pay through Quits; Solflare's own scanner is a known limit · 2026-12-10 · accepted
+**Decision (user, 2026-12-10):** The charge slip says "Scan with Quits to pay", no longer "or any Solana wallet". The demo and the video use the in-app path: the customer opens the charge in Quits, and their wallet signs over Mobile Wallet Adapter. The README names the limit. No paid domain (D-019), and no waiting on a report to Solflare.
+**Why:** Solflare's own Solana Pay flow blocks the payment link as "Scam site detected" on quits-till.vercel.app too, on its first use (E-010 `solflare-scam-block-quits-till.png`), after it had blocked quits-flax.vercel.app. A new alias didn't help, so the block isn't tied to one address's history; its cause is unknown. The in-app path signed and confirmed a real sale with Solflare the same day (E-010, tx 3UdDvx…9jjp), so the claim holds where it is shown.
+**Supersedes:** D-019's open question. The QR item in PLAN closes as a recorded limit.
+

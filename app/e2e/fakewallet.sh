@@ -673,7 +673,7 @@ if wait_for 'text="Charge ₦7,500"' 20; then
   elif [ "$got_qr" -eq 0 ] && charge_waiting; then
     ok "charge prints a Solana Pay QR the server accepts"; sleep 1; shot 12-charge-night
     label=$(curl -s -m 20 "${QR_LINK#solana:}" | grep -oE '"label":"[^"]*"')
-    [ "$label" = "\"label\":\"$SHOP_NAME · Quits\"" ] && ok "the code names the shop to any wallet ($label)" \
+    [ "$label" = "\"label\":\"$SHOP_NAME · Quits\"" ] && ok "the code names the shop in its Solana Pay label ($label)" \
       || bad "the code names the shop" "Solana Pay label was ${label:-missing}"
     $ADB shell cmd uimode night no >/dev/null 2>&1; sleep 3; shot 13-charge-day
     checkout_test "${QR_LINK##*/pay/}"
