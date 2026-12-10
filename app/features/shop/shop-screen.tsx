@@ -37,7 +37,7 @@ export function ShopScreen() {
   const c = isDay ? day : night
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const { account } = useSeekerWallet()
+  const { account, disconnect } = useSeekerWallet()
   const wallet = useConnect()
   const saved = useShopName(account?.address)
   // Untouched, the field shows the saved name; the first keystroke makes it the merchant's draft.
@@ -70,6 +70,19 @@ export function ShopScreen() {
   const unchanged = clean.ok && clean.name === saved
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'))
+
+  // A shop that changes wallets forgets this one here; the till then asks to connect the next.
+  const [switching, setSwitching] = useState(false)
+  const switchWallet = async () => {
+    if (switching) return
+    setSwitching(true)
+    try {
+      await disconnect()
+      router.replace('/')
+    } finally {
+      setSwitching(false)
+    }
+  }
 
   const save = async () => {
     if (!account || !clean.ok || saving) return
@@ -200,6 +213,24 @@ export function ShopScreen() {
                 .
               </Text>
             )}
+            {keyboard ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Use a different wallet"
+                accessibilityState={{ disabled: switching }}
+                disabled={switching}
+                onPress={() => void switchWallet()}
+                hitSlop={4}
+                style={({ pressed }) => [
+                  styles.switch,
+                  { borderColor: c.tileEdge, backgroundColor: pressed ? c.tileTop : 'transparent' },
+                ]}
+              >
+                <Text style={[styles.switchText, { color: c.ink }]}>
+                  {switching ? 'Disconnecting…' : 'Use a different wallet'}
+                </Text>
+              </Pressable>
+            )}
           </>
         ) : null}
       </ScrollView>
@@ -240,4 +271,14 @@ const styles = StyleSheet.create({
   preview: { marginTop: 10, borderRadius: 18, borderWidth: 1, padding: 14 },
   note: { marginTop: 14, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
   foot: { paddingHorizontal: 12, paddingTop: 8 },
+  switch: {
+    marginTop: 18,
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  switchText: { fontFamily: fonts.medium, fontSize: 15 },
 })
