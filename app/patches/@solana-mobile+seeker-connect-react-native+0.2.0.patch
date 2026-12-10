@@ -111,3 +111,34 @@ diff --git a/node_modules/@solana-mobile/seeker-connect-react-native/android/src
              val context = view.context as ReactContext
              UIManagerHelper.getEventDispatcherForReactTag(context, view.id)
                  ?.dispatchEvent(PressEvent(UIManagerHelper.getSurfaceId(context), view.id))
+diff --git a/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt b/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
+--- a/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
++++ b/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
+@@ -121,6 +121,12 @@ class SeekerConnectModule internal constructor(
+             signMessages(request.requiredArray("addresses").strings(), request.requiredArray("payloads").bytes()),
+         )
+         "signTransactions" -> values.bytesArray(signTransactions(request.requiredArray("payloads").bytes()))
++        // Waits inside the session, between the wallet's authorize and the next request. Phantom
++        // drops a sign request that arrives tens of milliseconds after it authorizes.
++        "pause" -> {
++            kotlinx.coroutines.delay(request.getDouble("ms").toLong().coerceIn(0L, 5_000L))
++            values.newArray()
++        }
+         "signAndSendTransactions" -> values.bytesArray(
+             signAndSendTransactions(
+                 request.requiredArray("payloads").bytes(),
+diff --git a/node_modules/@solana-mobile/seeker-connect-react-native/dist/index.d.ts b/node_modules/@solana-mobile/seeker-connect-react-native/dist/index.d.ts
+--- a/node_modules/@solana-mobile/seeker-connect-react-native/dist/index.d.ts
++++ b/node_modules/@solana-mobile/seeker-connect-react-native/dist/index.d.ts
+@@ -79,6 +79,11 @@ export type SeekerRequest = {
+     method: 'signAndSendTransactions';
+     payloads: Uint8Array[];
+     options?: SeekerSignAndSendOptions;
++} | {
++    /** Waits `ms` (at most 5000) inside the session before the next request; resolves with no results. */
++    method: 'pause';
++    ms: number;
++    payloads: [];
+ };
+ export type SeekerConnectErrorCode = 'no-wallet-found' | 'association-failed' | 'authorization-declined' | 'request-declined' | 'session-closed' | 'cancelled' | 'wallet-error' | 'not-configured' | 'no-activity' | 'invalid-argument';
+ /** The only error the SDK rejects with; `code` says what failed. */
