@@ -111,7 +111,8 @@ export function CheckoutScreen({ token }: { token: string }) {
     }
   }, [payer, preview, token, attempt])
 
-  const ticking = phase.kind !== 'settled' && phase.kind !== 'failed'
+  // The price runs out whatever else the screen says, so its clock stops only on a settled sale.
+  const ticking = phase.kind !== 'settled'
   useEffect(() => {
     if (!ticking) return
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -361,7 +362,7 @@ export function CheckoutScreen({ token }: { token: string }) {
           can’t, nothing leaves your wallet.
         </Text>
 
-        {phase.kind === 'failed' ? (
+        {phase.kind === 'failed' && !(expired && phase.code === 'own_shop') ? (
           <Notice
             c={c}
             title={
