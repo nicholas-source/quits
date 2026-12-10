@@ -102,3 +102,14 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **What was tried, on a Redmi Note 11 with HyperOS:** Phantom approves Quits' connection every time. A sign-and-send that followed about 50 ms after it was never received. With a 1.2 s pause inside the session (9597b87) Phantom received it (`onSignAndSendTransactionsRequest`, 15:51:59 UTC+1) and showed nothing, neither a signing sheet nor a decline, until the session dropped 90 s later. A sign-only request (`onSignTransactionsRequest`, 15:59:25) went the same way. Nothing was signed or spent. Separately, Phantom blocks quits-flax.vercel.app and quits-till.vercel.app as Solana Pay request origins ("Request blocked").
 **Kept:** the pause, because it is what got the request delivered, and the emulator e2e passes with it (25/25, run on 1a7d260). The sign-only experiment was not committed.
 **Consequences:** the demo and video use Solflare. The README states that Phantom does not yet show Quits' payment requests on Android.
+
+## D-019 · The charge QR uses the free quits-till.vercel.app alias; no paid domain · 2026-12-10 · accepted
+**Decision (user, 2026-12-10):** No paid domain. The server answers on a second free Vercel alias, quits-till.vercel.app, and the QR's link origin comes from the `PUBLIC_ORIGIN` env var. The old origin keeps working for codes already printed.
+**Why:** Solflare showed a scam warning for quits-flax.vercel.app (E-010). A new alias has no history with the wallet's blocklist.
+**Open:** whether Solflare scans the new alias without a warning (PLAN, M3 QR item).
+
+## D-020 · The paid chime is muted by the ringer switch, not by do-not-disturb · 2026-12-10 · accepted
+**Decision:** The till plays its paid chime through expo-audio with `playsInSilentMode: false`. A ringer on silent or vibrate keeps it quiet, and the vibration still fires. The chime plays only when the chain confirms the shop's USDC. A short payment keeps its error vibration and stays silent.
+**Changes the plan:** the plan item said "silent under do-not-disturb". expo-audio exposes no do-not-disturb control, and whether Android's do-not-disturb mutes media sound depends on the phone's settings. Following the ringer is the nearest honest behaviour without a notification channel. Revisit if the user wants do-not-disturb specifically.
+**Also:** Share appears on the shop's copy of a receipt too, not only the customer's, so a shopkeeper can send a receipt to a customer who asks.
+

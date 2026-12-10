@@ -90,3 +90,14 @@ touching an integration.
 - **Android draws a one-side dashed border unreliably.** Draw dashes as an SVG line (`Perforation` in `app/features/charge/paper.tsx`).
 - **Wireless debugging needs the phone on Wi-Fi.** A phone sharing its own hotspot can't use it. On Xiaomi HyperOS: Developer options open by tapping "OS version" 7 times; they live under Settings → Additional settings; "Install via USB" and "USB debugging (Security settings)" may require a Mi account.
 - **Mainnet rent fell (seen 2026-12-10, epoch 1110).** `getMinimumBalanceForRentExemption(165)` returns 754,475 lamports (was 1,488,440 on 2026-12-08); `(0)` returns 329,600. The server reads rent live (D-013), so the shop's deposit and the payer's SOL needs adapt; the 1,488,440 in server tests is a fixture, not the chain.
+
+## Traps found 2026-12-10 (real phone, real wallets)
+- **HyperOS refuses `adb install`** (`INSTALL_FAILED_USER_RESTRICTED`) without a Mi account. Push the APK to `/sdcard/Download` and install it from the Files app.
+- **HyperOS freezes background apps.** The dev client loses Metro and falls back to its launcher. Re-run `adb reverse tcp:8081 tcp:8081` and reopen `quits://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`.
+- **Phantom on Android connects but never shows Quits' signing requests** (D-018), and it blocks both vercel.app origins for Solana Pay.
+- **Solflare flags domains it doesn't know.** It showed a scam warning for quits-flax.vercel.app (D-019). It also shows "No change" in its preview for unverified domains and for transactions it can't sign.
+- **Android's wallet chooser can hand back a different account** from the one connected. Payments check the answering account and say so (`WrongAccountError`, f4f0ef8).
+- **Seeker Connect shows its own dialogs** ("Request declined", "Connection lost") over the app. The e2e closes them with Close, or with Back when OCR misses the button.
+- **A charge QR that carries the shop's name is dense.** zbar can't read it from a full-size 1080 px emulator screenshot, but reads it at half size (run 48586193645).
+- **expo-audio's config plugin adds RECORD_AUDIO and foreground-service permissions by default.** Pass `recordAudioAndroid: false, enableBackgroundPlayback: false`.
+
