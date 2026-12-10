@@ -167,14 +167,14 @@ export function TillScreen() {
             ? 'You declined in your wallet. Tap to try again'
             : opening === 'failed'
               ? 'It didn’t go through. Tap to try again'
-              : `One-time ${formatSol(a.rentLamports)} SOL deposit, so customers never pay it`,
+              : `A one-time ${formatSol(a.rentLamports)} SOL deposit`,
         enabled: true,
         onPress: () => void openAccount(),
       }
     if (a.state === 'needs_sol')
       return {
-        label: 'Add SOL to open your USDC account',
-        sub: `Needs ${formatSol(a.needLamports)} SOL; this wallet has ${formatSol(a.lamports)}`,
+        label: 'Add SOL first',
+        sub: `Your USDC account needs ${formatSol(a.needLamports)} SOL; you have ${formatSol(a.lamports)}`,
         enabled: true,
         onPress: shopAccount.refresh,
         icon: 'retry',

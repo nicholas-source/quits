@@ -370,10 +370,12 @@ open_account() {
     shot 60-open-missing; return
   fi
   snap
-  if hasg 'text="One-time 0.0015 SOL deposit, so customers never pay it"'; then
+  # The deposit is the chain's rent for a token account, read live (it fell from 0.0015 to under
+  # 0.0008 SOL in December 2026), so only its shape is checked.
+  if hasg 'text="A one-time 0\.[0-9][0-9]* SOL deposit"'; then
     ok "the till asks the shop to open its USDC account, with the deposit read from the chain"
   else
-    bad "the deposit line" "$(grep -oE 'text="One-time[^"]*"' "$SNAP" | head -1)"
+    bad "the deposit line" "$(grep -oE 'text="A one-time[^"]*"' "$SNAP" | head -1)"
   fi
   shot 60-open-ask
   tap 'text="Open your USDC account"' >/dev/null 2>&1
