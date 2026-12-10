@@ -304,8 +304,7 @@ export function CheckoutScreen({ token }: { token: string }) {
   // Refusals take the grey light, as on the till: expired, failed, refused, settled short, and a
   // wallet with nothing that can pay.
   const nothingPays = phase.kind === 'ledger' && !chosen
-  const grey =
-    expired || nothingPays || phase.kind === 'failed' || phase.kind === 'refused' || phase.kind === 'settled'
+  const grey = expired || nothingPays || phase.kind === 'failed' || phase.kind === 'refused' || phase.kind === 'settled'
 
   return (
     <Frame c={c} isDay={isDay} grey={grey}>
@@ -470,9 +469,7 @@ function PaySlip({ isDay, line, note }: { isDay: boolean; line: Line; note?: Not
             <Text style={styles.payUnit}>{line.symbol}</Text>
           </View>
           {bound ? (
-            <Text style={styles.atMost}>
-              {`At most ${bound.amount} (${bound.pct} more) if the price moves`}
-            </Text>
+            <Text style={styles.atMost}>{`At most ${bound.amount} (${bound.pct} more) if the price moves`}</Text>
           ) : null}
           <Perforation />
           <View style={styles.fair}>

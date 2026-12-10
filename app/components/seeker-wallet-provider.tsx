@@ -1,6 +1,7 @@
 import {
   DappIdentity,
   SeekerConnect,
+  SeekerConnectError,
   SeekerSignInPayload,
   SeekerSignInResult,
   StoredAuthorization,
@@ -20,6 +21,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
+
+import { whileWalletOpen } from '@/modules/wallet-wait'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -46,6 +49,12 @@ export function useSeekerWallet() {
   return useContext(SeekerWalletContext)
 }
 
+/**
+ * How long a wallet may take to answer. The 30 s default lapsed on a Redmi Note 11, where HyperOS
+ * kills Phantom in the background and its cold start took longer than that.
+ */
+const ASSOCIATION_MS = 60_000
+
 export function SeekerWalletProvider({
   children,
   cluster,
@@ -57,7 +66,7 @@ export function SeekerWalletProvider({
   const { data: authorization } = useQuery({
     queryKey,
     queryFn: async () => {
-      await SeekerConnect.configure({ chain, identity })
+      await SeekerConnect.configure({ chain, identity, associationTimeoutMs: ASSOCIATION_MS })
       const restored = await SeekerConnect.restore()
       return restored?.chain === chain ? restored : null
     },
@@ -68,7 +77,7 @@ export function SeekerWalletProvider({
     const account = toAccount(authorization)
 
     async function seeker() {
-      await SeekerConnect.configure({ chain, identity })
+      await SeekerConnect.configure({ chain, identity, associationTimeoutMs: ASSOCIATION_MS })
       return SeekerConnect
     }
 
@@ -87,7 +96,7 @@ export function SeekerWalletProvider({
       chain,
       client,
       async connect() {
-        const next = await (await seeker()).connect()
+        const next = await whileWalletOpen(async () => (await seeker()).connect())
         await setAuthorization(next)
         return toAccount(next)!
       },
@@ -107,24 +116,42 @@ export function SeekerWalletProvider({
           compileTransaction,
         )
         const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
-        const [signature] = await (await seeker()).signAndSendTransactions([payload])
+        const [signature] = await whileWalletOpen(async () => (await seeker()).signAndSendTransactions([payload]))
         return getBase58Decoder().decode(signature)
       },
       async signAndSendBuilt(transaction) {
         connected()
-        const [signature] = await (await seeker()).signAndSendTransactions([transaction])
+        const sc = await seeker()
+        // Every payment authorizes afresh in the same wallet launch. Seeker Connect hands a held
+        // token to wallets it treats as pre-2.0 (Phantom among them) through `reauthorize`, which
+        // Phantom refuses for an app it hasn't verified ("dApp identity is not verified"), while a
+        // fresh `authorize` is accepted. Forgetting the token first costs one approval tap.
+        await sc.disconnect()
+        const signatures = await whileWalletOpen(async () => {
+          try {
+            return await sc.signAndSendTransactions([transaction])
+          } catch (e) {
+            // A wallet that starts cold can open its side of the channel after the adapter's ~4 s of
+            // connection attempts (Phantom on a Redmi Note 11 under memory pressure: 11 s). By the
+            // second launch it is warm, so one more try is worth it. Nothing was signed either time.
+            if (!(e instanceof SeekerConnectError && e.code === 'association-failed')) throw e
+            return await sc.signAndSendTransactions([transaction])
+          }
+        })
+        const [signature] = signatures
+        await setAuthorization(await sc.restore())
         if (!signature) throw new Error('The wallet returned no signature')
         return getBase58Decoder().decode(signature)
       },
       async signIn(payload) {
         const client = await seeker()
-        const result = await client.signIn(payload)
+        const result = await whileWalletOpen(() => client.signIn(payload))
         await setAuthorization(await client.restore())
         return result
       },
       async signMessages(message) {
         const { address } = connected()
-        const [signed] = await (await seeker()).signMessages([address], [message])
+        const [signed] = await whileWalletOpen(async () => (await seeker()).signMessages([address], [message]))
         return signed
       },
     }
