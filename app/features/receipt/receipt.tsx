@@ -62,19 +62,26 @@ export function Receipt({
   status,
   action,
   side = 'customer',
+  rate = 'quoted',
 }: {
   c: Palette
   naira: bigint
   /** The shop's wallet, where the USDC landed. */
   merchant: string
-  /** The rate the charge was priced at. */
+  /** The rate the charge was priced at, or for a reopened sale the rate it settled at. */
   ngnPerUsdc: string
   status: Confirmed
   /** The screen's one primary action: a new sale for the shop, done for the customer. */
-  action: { label: string; sub: string; onPress: () => void }
+  action: { label: string; sub: string; onPress: () => void; icon?: 'arrow' | 'back' }
   /** Whose phone shows it: the wording follows the reader, the copies stay where they are. */
   side?: 'customer' | 'shop'
+  /**
+   * 'quoted': the Coingecko rate the till priced the charge at. 'settled': naira over the USDC the
+   * shop received, for a sale reopened from the chain, where the quoted rate isn't recorded.
+   */
+  rate?: 'quoted' | 'settled'
 }) {
+  const settled = rate === 'settled'
   const shop = side === 'shop'
   const insets = useSafeAreaInsets()
   const reduce = useReducedMotion()
@@ -144,17 +151,20 @@ export function Receipt({
             ) : status.premiumBps !== null ? (
               <Row k="Market check" v={`${formatPremium(status.premiumBps)} · fair`} />
             ) : null}
-            <Row k="Rate" v={`₦${formatRate(ngnPerUsdc)} / USDC`} last />
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(COINGECKO)}
-              hitSlop={8}
-              style={styles.attrWrap}
-            >
-              <Text style={styles.attr}>
-                Rate and market price: <Text style={styles.attrLink}>Data by Coingecko</Text>
-              </Text>
-            </Pressable>
+            <Row k={settled ? 'Settled rate' : 'Rate'} v={`₦${formatRate(ngnPerUsdc)} / USDC`} last />
+            {settled && (viaUsdc || status.premiumBps === null) ? null : (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(COINGECKO)}
+                hitSlop={8}
+                style={styles.attrWrap}
+              >
+                <Text style={styles.attr}>
+                  {settled ? 'Market price: ' : 'Rate and market price: '}
+                  <Text style={styles.attrLink}>Data by Coingecko</Text>
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <Perforation bg={c.bg} />

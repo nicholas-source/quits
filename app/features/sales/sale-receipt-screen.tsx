@@ -47,8 +47,9 @@ export function SaleReceiptScreen() {
         merchant={account.address}
         ngnPerUsdc={settledRate(sale.naira, sale.usdcMicro)}
         status={asConfirmed(sale)}
-        action={{ label: 'Back to sales', sub: 'This receipt stays on chain', onPress: back }}
+        action={{ label: 'Back to sales', sub: 'This receipt stays on chain', onPress: back, icon: 'back' }}
         side="shop"
+        rate="settled"
       />
     </View>
   )
