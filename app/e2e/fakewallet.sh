@@ -221,9 +221,21 @@ new_checkout() {  # a fresh ₦100 charge from the live server, opened in the ch
   $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$SIGN_TOKEN" "$APP" >/dev/null 2>&1
   wait_ocr 'Opens your wallet|Nothing here can pay|Can.t check your tokens' 40
 }
+# Each payment authorizes afresh (Phantom declines reauthorize for this app), so the wallet shows
+# its connect screen before the signing screen. Approve the first, then wait for the second.
+past_authorize() {  # [timeout_s]
+  local end=$(( SECONDS + ${1:-40} ))
+  while [ "$SECONDS" -lt "$end" ]; do
+    snap
+    if hasg 'id/sign_payloads"'; then return 0; fi
+    if hasg 'id/authorize"'; then tap 'id/btn_authorize"' >/dev/null 2>&1; sleep 2; continue; fi
+    sleep 1
+  done
+  return 1
+}
 to_wallet() {  # Pay → the wallet's signing screen
   tap_button '^(Pay|Check)$' || return 1
-  wait_for 'id/sign_payloads"' 30
+  past_authorize 40
 }
 sign_round() {  # <label> <wallet steps…>: one payment attempt
   local label="$1"; shift
@@ -379,7 +391,7 @@ open_account() {
   fi
   shot 60-open-ask
   tap 'text="Open your USDC account"' >/dev/null 2>&1
-  if ! wait_for 'id/sign_payloads"' 30; then bad "open account: the wallet's signing screen" "never opened"; shot 61-open-no-wallet; return; fi
+  if ! past_authorize 40; then bad "open account: the wallet's signing screen" "never opened"; shot 61-open-no-wallet; return; fi
   shot 61-open-wallet
   if ! tap 'id/btn_authorize"'; then bad "open account" "no sign button"; return; fi
   if ! wait_for 'id/btn_send_transaction_to_cluster"' 20; then bad "open account" "no send screen"; shot 62-open-no-send; return; fi

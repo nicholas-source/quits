@@ -8,7 +8,10 @@ import {
 } from '@wallet-ui/react-native-kit'
 
 export class AppConfig {
-  static identity: DappIdentity = { name: 'Quits', uri: 'https://quits-flax.vercel.app' }
+  // Wallets show and scan this address. Solflare's scanner blocked quits-flax.vercel.app as a scam
+  // site on 2026-12-10 (the domain then served an empty 404 at its root) while the same transaction
+  // went through under the repo's address. Switch back once the domain is cleared.
+  static identity: DappIdentity = { name: 'Quits', uri: 'https://github.com/nicholas-source/quits' }
   // Mainnet first: every Quits payment is a mainnet transaction (USDC, Jupiter routes and the
   // server all live there), so the wallet must be authorized for mainnet to pay. The keyless
   // public endpoint only serves the wallet screen's diagnostics; payments go through the server.
