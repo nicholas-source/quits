@@ -567,6 +567,39 @@ checkout_test() {  # <charge token>
   $ADB shell input keyevent KEYCODE_BACK; sleep 2
 }
 
+# The shop's past sales, from the till's Sales chip: read from the chain for the connected wallet,
+# so the burner shop shows its real sales or says it has none. Either is honest; a read that fails
+# or never finishes is not. Back returns to the till.
+sales_test() {
+  local got
+  if ! tap 'content-desc="Sales: this shop'; then
+    bad "sales opens from the till" "no Sales chip on the till"; return
+  fi
+  local end=$(( SECONDS + 40 ))
+  while [ "$SECONDS" -lt "$end" ]; do
+    snap
+    got=$(grep -oE 'text="No sales yet"|text="TOTAL[^"]*"|text="Sales not read"' "$SNAP" | head -1)
+    [ -n "$got" ] && break
+    sleep 2
+  done
+  shot 22-sales
+  if [ -z "$got" ]; then
+    bad "sales reads the shop's sales from Solana" "no list, empty state or failure after 40 s"
+  elif [ "$got" = 'text="Sales not read"' ]; then
+    bad "sales reads the shop's sales from Solana" "the read failed: $(grep -oE 'text="[^"]*(RPC|server|Solana|again)[^"]*"' "$SNAP" | head -1)"
+  elif ! hasg 'paid into '; then
+    bad "sales names the wallet it reads" "no 'paid into' line under the title"
+  else
+    ok "sales reads the shop's sales from Solana (${got#text=})"
+  fi
+  tap 'content-desc="Back to the till"' >/dev/null 2>&1 || $ADB shell input keyevent KEYCODE_BACK
+  if wait_for 'content-desc="Pay a shop: scan its code"' 15; then
+    ok "sales returns to the till"
+  else
+    bad "sales returns to the till" "the till never came back"
+  fi
+}
+
 # The scanner, from the till's Pay chip: it asks for the camera, Android asks the customer, and
 # once allowed the live viewfinder opens. The CI emulator's back camera is the emulated one.
 scan_test() {
@@ -648,6 +681,8 @@ if wait_for 'text="Charge ₦7,500"' 20; then
     tap 'text="Cancel"' >/dev/null 2>&1; sleep 2; shot 11-till-day
     echo; echo "=== scanner ==="
     scan_test
+    echo; echo "=== sales ==="
+    sales_test
   else
     snap; bad "charge prints a Solana Pay QR" "no QR the server accepts (read: ${QR_LINK:-none}); $(grep -oE 'text="No charge made"|text="[^"]*(Coingecko|server|wallet)[^"]*"' "$SNAP" | head -2 | tr '\n' ' ')"
     shot 12-charge-failed
