@@ -295,3 +295,12 @@ export function refusalText(line: Pick<Line, 'heldNaira' | 'verdict'>): { text: 
       : { text: `Only ${formatNaira(line.heldNaira)} held`, serious: false }
   return { text: `Can’t pay: ${v.message}`, serious: true }
 }
+
+/**
+ * Whether a ledger read may replace the checkout's current phase. Only before a payment starts:
+ * a read that lands over a sale being signed, sent or settled would offer Pay again for a charge
+ * already paid.
+ */
+export function ledgerMayLand(phase: string): boolean {
+  return phase === 'loading' || phase === 'ledger' || phase === 'failed'
+}

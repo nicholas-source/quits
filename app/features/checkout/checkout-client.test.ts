@@ -3,6 +3,7 @@ import {
   CheckoutError,
   fetchLedger,
   fromBase64,
+  ledgerMayLand,
   parseLedger,
   refusalText,
   previewCharge,
@@ -211,5 +212,14 @@ describe('refusalText', () => {
       text: 'Can’t pay: Not enough.',
       serious: false,
     })
+  })
+})
+
+describe('ledgerMayLand', () => {
+  it('lets a ledger read land before a payment starts', () => {
+    for (const k of ['loading', 'ledger', 'failed']) expect(ledgerMayLand(k)).toBe(true)
+  })
+  it('never lets a late read put Pay back over a sale in flight or done', () => {
+    for (const k of ['preparing', 'refused', 'signing', 'sent', 'settled']) expect(ledgerMayLand(k)).toBe(false)
   })
 })

@@ -18,6 +18,7 @@ import {
   checkoutErrorText,
   fetchLedger,
   Ledger,
+  ledgerMayLand,
   Line,
   previewCharge,
   refusalText,
@@ -83,24 +84,29 @@ export function CheckoutScreen({ token }: { token: string }) {
   const [now, setNow] = useState(() => Date.now())
   const [connecting, setConnecting] = useState(false)
 
-  // The ledger is read for the connected wallet, and again on retry.
+  // The ledger is read for the connected wallet, and again on retry. It is keyed on the address,
+  // not the account object: the wallet hands back a fresh authorization after every payment, and a
+  // re-read then would put the Pay button back over a sale already sent.
+  const payer = account?.address
   useEffect(() => {
-    if (!account || !preview) return
+    if (!payer || !preview) return
     let live = true
-    fetchLedger(token, account.address)
+    fetchLedger(token, payer)
       .then((ledger) => {
         if (!live) return
-        setPhase({ kind: 'ledger', ledger })
+        setPhase((p) => (ledgerMayLand(p.kind) ? { kind: 'ledger', ledger } : p))
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
       })
       .catch((e: unknown) => {
         if (!live) return
-        setPhase({ kind: 'failed', code: e instanceof CheckoutError ? e.code : 'unexpected' })
+        setPhase((p) =>
+          ledgerMayLand(p.kind) ? { kind: 'failed', code: e instanceof CheckoutError ? e.code : 'unexpected' } : p,
+        )
       })
     return () => {
       live = false
     }
-  }, [account, preview, token, attempt])
+  }, [payer, preview, token, attempt])
 
   const ticking = phase.kind !== 'settled' && phase.kind !== 'failed'
   useEffect(() => {
