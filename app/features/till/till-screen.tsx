@@ -218,23 +218,45 @@ export function TillScreen() {
             <Text style={[styles.net, { color: c.bannerInk, backgroundColor: c.banner }]}>DEVNET</Text>
           ) : null}
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Pay a shop: scan its code"
-          onPress={() => router.push('/scan')}
-          style={[styles.chip, styles.payChip, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
-        >
-          <Svg width={16} height={16} viewBox="0 0 16 16">
-            <Path
-              d="M1.5 5V3a1.5 1.5 0 0 1 1.5-1.5h2M11 1.5h2A1.5 1.5 0 0 1 14.5 3v2M14.5 11v2a1.5 1.5 0 0 1-1.5 1.5h-2M5 14.5H3A1.5 1.5 0 0 1 1.5 13v-2M4.5 8h7"
-              stroke={c.ink}
-              strokeWidth={1.5}
-              fill="none"
-              strokeLinecap="round"
-            />
-          </Svg>
-          <Text style={[styles.chipText, { color: c.ink }]}>Pay</Text>
-        </Pressable>
+        <View style={styles.right}>
+          {account ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sales: this shop's past sales and receipts"
+              onPress={() => router.push('/sales')}
+              style={[styles.chip, styles.payChip, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
+            >
+              <Svg width={16} height={16} viewBox="0 0 16 16">
+                <Path
+                  d="M3.5 1.5h9v13l-1.5-1-1.5 1-1.5-1-1.5 1-1.5-1-1.5 1zM6 5h4M6 8h4M6 11h2"
+                  stroke={c.ink}
+                  strokeWidth={1.4}
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+              <Text style={[styles.chipText, { color: c.ink }]}>Sales</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pay a shop: scan its code"
+            onPress={() => router.push('/scan')}
+            style={[styles.chip, styles.payChip, { backgroundColor: c.chipBg, borderColor: c.chipEdge }]}
+          >
+            <Svg width={16} height={16} viewBox="0 0 16 16">
+              <Path
+                d="M1.5 5V3a1.5 1.5 0 0 1 1.5-1.5h2M11 1.5h2A1.5 1.5 0 0 1 14.5 3v2M14.5 11v2a1.5 1.5 0 0 1-1.5 1.5h-2M5 14.5H3A1.5 1.5 0 0 1 1.5 13v-2M4.5 8h7"
+                stroke={c.ink}
+                strokeWidth={1.5}
+                fill="none"
+                strokeLinecap="round"
+              />
+            </Svg>
+            <Text style={[styles.chipText, { color: c.ink }]}>Pay</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.amountBlock}>
@@ -334,6 +356,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   payChip: { paddingLeft: 12, paddingRight: 14 },
+  right: { flexDirection: 'row', gap: 8, marginLeft: 8 },
   amountBlock: { paddingHorizontal: 24, paddingTop: 44 },
   label: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5 },
   amountRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12 },
