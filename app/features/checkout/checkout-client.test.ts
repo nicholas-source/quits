@@ -223,3 +223,13 @@ describe('ledgerMayLand', () => {
     for (const k of ['preparing', 'refused', 'signing', 'sent', 'settled']) expect(ledgerMayLand(k)).toBe(false)
   })
 })
+
+describe('own shop', () => {
+  it('reads the server refusing a shop that pays its own sale', async () => {
+    const res = new Response(JSON.stringify({ error: 'own_shop' }), { status: 400 })
+    const err = await fetchLedger('t', 'shop', 'https://q', (async () => res) as unknown as typeof fetch).catch(
+      (e) => e,
+    )
+    expect(err).toMatchObject({ code: 'own_shop' })
+  })
+})

@@ -26,6 +26,7 @@ export async function GET(request: Request) {
   }
   const account = parseAddress(url.searchParams.get('account'))
   if (!account) return Response.json({ error: 'bad_account' }, { status: 400, headers })
+  if (account === charge.merchant) return Response.json({ error: 'own_shop' }, { status: 400, headers })
 
   const r = await ledger(charge, account, {
     chain: mainnetChain(),

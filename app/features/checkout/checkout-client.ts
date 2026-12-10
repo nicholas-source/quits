@@ -33,7 +33,7 @@ export type Ledger = {
 }
 
 export type CheckoutErrorCode =
-  'expired' | 'forged' | 'malformed' | 'already_paid' | 'upstream' | 'timeout' | 'network' | 'unexpected'
+  'expired' | 'forged' | 'malformed' | 'already_paid' | 'own_shop' | 'upstream' | 'timeout' | 'network' | 'unexpected'
 
 export class CheckoutError extends Error {
   constructor(
@@ -121,6 +121,7 @@ function failure(status: number, body: Record<string, unknown> | null): Checkout
   const message = typeof body?.message === 'string' ? body.message : undefined
   if (status === 410 || error === 'expired') return new CheckoutError('expired', message)
   if (error === 'forged') return new CheckoutError('forged', message)
+  if (error === 'own_shop') return new CheckoutError('own_shop', message)
   if (status === 400) return new CheckoutError('malformed', message)
   if (status === 409 || error === 'already_paid') return new CheckoutError('already_paid', message)
   if (status === 502) return new CheckoutError('upstream', message)
@@ -217,6 +218,8 @@ export function checkoutErrorText(code: CheckoutErrorCode): string {
       return 'This is not a Quits payment code.'
     case 'already_paid':
       return 'This sale has already been paid.'
+    case 'own_shop':
+      return 'This is the shop’s own wallet, so it can’t pay its own sale. Connect the customer’s wallet.'
     case 'upstream':
       return 'Quits couldn’t reach Coingecko, Jupiter or the chain to check your tokens.'
     case 'timeout':

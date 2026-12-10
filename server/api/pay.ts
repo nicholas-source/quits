@@ -70,6 +70,12 @@ export async function POST(request: Request) {
       { error: 'bad_account', message: 'No valid wallet address was sent.' },
       { status: 400, headers },
     )
+  // A shop paying its own charge would show a sale that no customer made.
+  if (account === charge.merchant)
+    return Response.json(
+      { error: 'own_shop', message: 'This is the shop’s own wallet. The customer pays from theirs.' },
+      { status: 400, headers },
+    )
   const mint = body?.mint === undefined ? null : parseAddress(body.mint)
   if (body?.mint !== undefined && !mint) {
     return Response.json(

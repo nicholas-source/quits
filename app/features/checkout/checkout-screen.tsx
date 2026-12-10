@@ -75,11 +75,11 @@ export function CheckoutScreen({ token }: { token: string }) {
   const isDay = c === day
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const { account, connect, signAndSendBuilt } = useSeekerWallet()
+  const { account, connect, disconnect, signAndSendBuilt } = useSeekerWallet()
   const preview = useMemo(() => previewCharge(token, (b) => getBase58Decoder().decode(b)), [token])
 
   const [attempt, setAttempt] = useState(0)
-  const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  const [stored, setPhase] = useState<Phase>({ kind: 'loading' })
   const [pick, setPick] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [connecting, setConnecting] = useState(false)
@@ -88,8 +88,11 @@ export function CheckoutScreen({ token }: { token: string }) {
   // not the account object: the wallet hands back a fresh authorization after every payment, and a
   // re-read then would put the Pay button back over a sale already sent.
   const payer = account?.address
+  // The shop's own wallet can't pay its own sale; nothing is asked of the server for it.
+  const ownShop = !!payer && !!preview && payer === preview.merchant
+  const phase: Phase = ownShop && ledgerMayLand(stored.kind) ? { kind: 'failed', code: 'own_shop' } : stored
   useEffect(() => {
-    if (!payer || !preview) return
+    if (!payer || !preview || payer === preview.merchant) return
     let live = true
     fetchLedger(token, payer)
       .then((ledger) => {
@@ -269,9 +272,16 @@ export function CheckoutScreen({ token }: { token: string }) {
     primary =
       phase.code === 'connect'
         ? { label: 'Connect wallet', sub: 'See which of your tokens can pay', enabled: true, onPress: doConnect }
-        : phase.code === 'already_paid' || phase.code === 'forged' || phase.code === 'malformed'
-          ? { label: 'Back', enabled: true, onPress: back, icon: 'back' }
-          : { label: 'Try again', enabled: true, onPress: retry, icon: 'retry' }
+        : phase.code === 'own_shop'
+          ? {
+              label: 'Use a different wallet',
+              sub: 'Connect the customer’s wallet',
+              enabled: !connecting,
+              onPress: () => void disconnect().then(doConnect),
+            }
+          : phase.code === 'already_paid' || phase.code === 'forged' || phase.code === 'malformed'
+            ? { label: 'Back', enabled: true, onPress: back, icon: 'back' }
+            : { label: 'Try again', enabled: true, onPress: retry, icon: 'retry' }
   } else if (phase.kind === 'loading') {
     primary = { label: 'Checking your tokens…', sub: 'Coingecko prices, Jupiter routes', enabled: false }
   } else if (phase.kind === 'preparing') {
@@ -343,7 +353,13 @@ export function CheckoutScreen({ token }: { token: string }) {
         {phase.kind === 'failed' ? (
           <Notice
             c={c}
-            title={phase.code === 'already_paid' ? 'Already paid' : 'Can’t check your tokens'}
+            title={
+              phase.code === 'already_paid'
+                ? 'Already paid'
+                : phase.code === 'own_shop'
+                  ? 'This is the shop’s wallet'
+                  : 'Can’t check your tokens'
+            }
             text={phase.code === 'connect' ? (phase.detail ?? '') : checkoutErrorText(phase.code)}
           />
         ) : expired ? (
