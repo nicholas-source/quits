@@ -310,7 +310,10 @@ real_sale() {
 QR_PNG="${TMPDIR:-/tmp}/e2e-qr.png"; QR_LINK=''
 qr_link() {
   $ADB exec-out screencap -p > "$QR_PNG" 2>/dev/null
-  zbarimg --quiet --raw "$QR_PNG" 2>/dev/null | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
+  # A dense QR (the link carries the shop's name) can defeat zbar at full size; half size reads it.
+  { zbarimg --quiet --raw "$QR_PNG" 2>/dev/null \
+      || { convert "$QR_PNG" -resize 50% "$QR_PNG.half.png" 2>/dev/null && zbarimg --quiet --raw "$QR_PNG.half.png" 2>/dev/null; }; } \
+    | grep -m1 -E '^solana:https://[^/]+/pay/[A-Za-z0-9_-]{100,240}$'
 }
 wait_qr() {  # [timeout_s]
   local end=$(( SECONDS + ${1:-25} ))
