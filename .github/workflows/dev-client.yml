@@ -1,0 +1,43 @@
+name: dev client
+
+# A debug build with the Expo dev client, for a real phone (arm64). It loads the app's JavaScript
+# from the builder's Mac over the local network, so screen changes reload in seconds. Run by hand.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: dev-client
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: debug APK with dev client (arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Install and generate the native project
+        working-directory: app
+        run: |
+          npm ci
+          npx expo prebuild -p android --no-install
+      - name: Build
+        working-directory: app/android
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: quits-dev-client
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
