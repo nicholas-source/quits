@@ -523,8 +523,9 @@ echo "=== till and charge ==="
 # dump it. Read it as a customer would instead: decode the QR in a screenshot, then ask the live
 # server whether the code it carries is a genuine charge, waiting to be paid.
 # The customer's side of the same charge, opened from the code the till printed. The connected
-# Fake Wallet account holds nothing on mainnet, so the honest outcome is a refusal: the checkout
-# must read the charge, ask the server about this wallet's tokens, and say nothing here can pay.
+# Fake Wallet account is the burner, which is also the shop that printed the code, so the honest
+# outcome is a refusal: the checkout must read the charge and refuse to let the shop pay its own
+# sale (a wallet holding nothing it can pay with is refused too, and named as such).
 # Its countdown changes every second, so the screen is dumped only once the price has expired
 # and the clock stands still; until then it is captured as screenshots.
 checkout_test() {  # <charge token>
@@ -537,6 +538,9 @@ checkout_test() {  # <charge token>
     for _ in 1 2 3 4 5 6 7 8 9 10; do
       $ADB exec-out screencap -p > "$OCR_PNG" 2>/dev/null
       txt=$(tesseract "$OCR_PNG" - 2>/dev/null | tr '\n' ' ')
+      if echo "$txt" | grep -qE 'This is the shop.s wallet' && echo "$txt" | grep -q 'pay its own sale'; then
+        ledger="the shop's own wallet"; break
+      fi
       if echo "$txt" | grep -q 'Nothing here can pay' \
         && echo "$txt" | grep -qE 'holds no token Quits can price|None of your tokens can pay'; then
         ledger=$(echo "$txt" | grep -oE 'holds no token Quits can price|None of your tokens can pay'); break
@@ -559,9 +563,9 @@ checkout_test() {  # <charge token>
   if ! command -v tesseract >/dev/null; then
     bad "checkout refuses a wallet that can't pay" "tesseract is not installed, so the live screen cannot be read"
   elif [ -n "$ledger" ]; then
-    ok "checkout asks the server about the wallet and says nothing here can pay ($ledger)"
+    ok "checkout refuses a wallet that can't pay this charge ($ledger)"
   else
-    bad "checkout refuses a wallet that can't pay" "never read 'Nothing here can pay' while the price held: ${txt:0:160}"
+    bad "checkout refuses a wallet that can't pay" "never read a refusal while the price held: ${txt:0:160}"
   fi
   ok "checkout voids an expired price (Ask the shop for a new code)"
   $ADB shell input keyevent KEYCODE_BACK; sleep 2
