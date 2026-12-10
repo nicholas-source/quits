@@ -40,8 +40,12 @@ export function ChargeScreen() {
   const { width } = useWindowDimensions()
   const router = useRouter()
   const { account } = useSeekerWallet()
+  // The shop this sale pays into, fixed by its first charge. A wallet connected afterwards (a
+  // customer paying on the same phone) neither drops the charge nor re-prices it for itself.
+  const [shop, setShop] = useState<string | null>(null)
+  const payTo = shop ?? account?.address ?? null
   // The name is signed into the code, so the charge waits until it has been read from the phone.
-  const shopName = useShopName(account?.address)
+  const shopName = useShopName(payTo ?? undefined)
   const { naira: entry } = useLocalSearchParams<{ naira?: string }>()
   const valid = typeof entry === 'string' && new RegExp(`^[1-9]\\d{0,${MAX_NAIRA_DIGITS - 1}}$`).test(entry)
   const naira = valid ? BigInt(entry) : 0n
@@ -56,15 +60,16 @@ export function ChargeScreen() {
   const [misses, setMisses] = useState(0)
   const chime = usePaidChime()
   // Nothing to ask the server when the price is unreadable or there's no wallet to pay into.
-  const precheck = !valid ? 'bad_entry' : !account ? 'no_wallet' : null
+  const precheck = !valid ? 'bad_entry' : !payTo ? 'no_wallet' : null
   const state: State = precheck ? { kind: 'failed', code: precheck } : priced
 
   useEffect(() => {
-    if (precheck || !account || shopName === undefined) return
+    if (precheck || !payTo || shopName === undefined) return
     let live = true
-    createCharge(account.address, naira, shopName ?? '')
+    createCharge(payTo, naira, shopName ?? '')
       .then((charge) => {
         if (!live) return
+        setShop(charge.merchant)
         setPriced({ kind: 'ready', charge, deadline: Date.now() + charge.holdMs })
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
       })
@@ -78,7 +83,7 @@ export function ChargeScreen() {
     }
     // naira is derived from entry; a retry bumps attempt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, account?.address, entry, precheck, shopName])
+  }, [attempt, payTo, entry, precheck, shopName])
 
   const current = state.kind === 'ready' ? state : null
   const short = settled?.status.state === 'short'
