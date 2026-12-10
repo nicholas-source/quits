@@ -8,6 +8,7 @@ from before then show the old IDs: `docs/evidence/sha-map.txt` maps them.
 |---|---|---|---|---|---|
 | C-1 | Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen. | README h1, repo description, form, video close | E-006 (one confirmed mainnet sale from the app, paid in SOL) · E-001, E-003 (WIF, BONK, JUP, USDC in mainnet simulation) · E-005 and the e2e refusals | partly verified: confirmed on chain for SOL only; the other tokens are simulated | 2026-12-09 |
 | C-2 | One signature: the customer signs one transaction that both swaps and pays the shop. | README, video | E-006: one signer (the customer), the swap and the shop's USDC in the same transaction | verified | 2026-12-09 |
+| C-3 | What's next: more till currencies than naira. Coingecko already prices the South African rand, Philippine peso, Indian rupee, Indonesian rupiah, Vietnamese dong, Pakistani rupee, Brazilian real, Argentine peso and Turkish lira; the Ghanaian cedi and Kenyan shilling are not among its currencies. | README "What's next" (drafted) | `GET /api/v3/simple/supported_vs_currencies`, 62 currencies, 2026-12-10; the cedi, shilling, Egyptian pound and CFA franc are absent | verified (a plan, stated as one; re-check the list when the README is written) | 2026-12-10 |
 
 ## Proofs
 | # | Date | Claim | Proof | Commit |

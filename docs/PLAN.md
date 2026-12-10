@@ -37,6 +37,10 @@ Note: D-009 made mainnet the default, so "signs a devnet transaction" in the M1 
 Order (user, 2026-12-09): the whole app's UI is finished and seen by the user before anything is
 filmed. Nothing that leads to the video starts until the user has approved the screens.
 - [ ] M3 Sales screen (D-017): the shop's past sales read from the chain, day totals, a row reopens its receipt; done when the phone shows the real sales of 2026-12-10 (tx 3UdDvx…9jjp among them) and an e2e opens the screen
+- [ ] M3 Paid alert on the till: a sound and a vibration only when the chain confirms the shop's USDC, silent under the system's do-not-disturb; done when the phone plays it on a real sale and never on sent or failed
+- [ ] M3 Share on the customer's receipt: Android's share sheet with the naira price, the exact USDC and the Verify link; done when the phone shares a real receipt
+- [ ] M3 Point the charge QR at quits-till.vercel.app (Solflare flags quits-flax.vercel.app as a scam site, E-010); done when Solflare opens a charge from the QR without a warning
+- [ ] M3 Phantom pays: get past its dropped signing request and its domain block; done when Phantom pays a real charge, or the limit is recorded in DECISIONS and the README
 - [ ] M3 UI pass, first: the D-014 deferred items, every state captured on the emulator at 360 and 412 dp, then a gallery of every screen for the user's review; done when the user approves it
 - [ ] M3 cold judging: the `hackathon-judge` subagent scores the first screen and the flow against the best products in the category; findings fixed before the video
 - [ ] M4 video direction, only after UI approval: a video-director subagent writes the shot list and script (docs/VIDEO.md), a motion-expert subagent sets the motion and timing, and the judge subagent reviews the cut; done when the cut passes the judge and the user
