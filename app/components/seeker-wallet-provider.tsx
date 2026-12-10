@@ -54,6 +54,7 @@ export function useSeekerWallet() {
  * kills Phantom in the background and its cold start took longer than that.
  */
 const ASSOCIATION_MS = 60_000
+const AFTER_AUTHORIZE_MS = 1_200
 
 export function SeekerWalletProvider({
   children,
@@ -127,15 +128,25 @@ export function SeekerWalletProvider({
         // Phantom refuses for an app it hasn't verified ("dApp identity is not verified"), while a
         // fresh `authorize` is accepted. Forgetting the token first costs one approval tap.
         await sc.disconnect()
+        // The sign request waits AFTER_AUTHORIZE_MS inside the session: Phantom silently drops one
+        // that arrives about 50 ms after it authorizes (2026-12-10, Redmi Note 11), while a message
+        // signed later in the same flow went through.
+        const pay = async () => {
+          const [, signed] = await sc.transact([
+            { method: 'pause', ms: AFTER_AUTHORIZE_MS, payloads: [] },
+            { method: 'signAndSendTransactions', payloads: [transaction] },
+          ])
+          return signed ?? []
+        }
         const signatures = await whileWalletOpen(async () => {
           try {
-            return await sc.signAndSendTransactions([transaction])
+            return await pay()
           } catch (e) {
             // A wallet that starts cold can open its side of the channel after the adapter's ~4 s of
             // connection attempts (Phantom on a Redmi Note 11 under memory pressure: 11 s). By the
             // second launch it is warm, so one more try is worth it. Nothing was signed either time.
             if (!(e instanceof SeekerConnectError && e.code === 'association-failed')) throw e
-            return await sc.signAndSendTransactions([transaction])
+            return await pay()
           }
         })
         const [signature] = signatures
