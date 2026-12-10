@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { useEffect } from 'react'
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -15,6 +15,7 @@ import Svg, { Path } from 'react-native-svg'
 import { PrimaryButton } from '@/components/primary-button'
 import { fonts, Palette } from '@/constants/theme'
 import { PayStatus } from '@/features/charge/status-client'
+import { explorerTx, shareText } from '@/features/receipt/receipt-share'
 import { formatNaira, formatPremium, formatRate, formatToken, formatUsdc } from '@/utils/money'
 
 const PAPER = '#F6F1E8'
@@ -109,20 +110,48 @@ export function Receipt({
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 18 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.head} accessible accessibilityRole="header">
-          <View style={[styles.okDot, { backgroundColor: c.ok }]}>
-            <Svg width={14} height={14} viewBox="0 0 12 12">
+        <View style={styles.headRow}>
+          <View style={styles.head} accessible accessibilityRole="header">
+            <View style={[styles.okDot, { backgroundColor: c.ok }]}>
+              <Svg width={14} height={14} viewBox="0 0 12 12">
+                <Path
+                  d="M2.5 6.2 5 8.6l4.6-5"
+                  stroke={c.bg}
+                  strokeWidth={1.8}
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+            <Text style={[styles.title, { color: c.ink }]}>Paid in full</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share receipt"
+            accessibilityHint="Sends the price, the USDC and the Verify link to another app"
+            hitSlop={6}
+            onPress={() => {
+              void Haptics.selectionAsync()
+              void Share.share({ message: shareText(naira, status, at) }).catch(() => {})
+            }}
+            style={({ pressed }) => [
+              styles.share,
+              { backgroundColor: c.tileTop, borderColor: c.tileEdge, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Svg width={16} height={16} viewBox="0 0 20 20">
               <Path
-                d="M2.5 6.2 5 8.6l4.6-5"
-                stroke={c.bg}
+                d="M10 12.5V3M6.5 6.5 10 3l3.5 3.5M5 9.5H4v7.5h12V9.5h-1"
+                stroke={c.ink}
                 strokeWidth={1.8}
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </Svg>
-          </View>
-          <Text style={[styles.title, { color: c.ink }]}>Paid in full</Text>
+            <Text style={[styles.shareText, { color: c.ink }]}>Share</Text>
+          </Pressable>
         </View>
         <Text style={[styles.sub, { color: c.text2 }]}>
           {`Confirmed on Solana${at ? ` at ${at}` : ''}. ${shop ? 'Your' : 'The shop’s'} USDC was read back from the transaction.`}
@@ -191,7 +220,7 @@ export function Receipt({
         <Pressable
           accessibilityRole="link"
           accessibilityHint="Opens the transaction in the Solana Explorer"
-          onPress={() => void Linking.openURL(`https://explorer.solana.com/tx/${status.signature}`)}
+          onPress={() => void Linking.openURL(explorerTx(status.signature))}
           style={({ pressed }) => [
             styles.verify,
             { backgroundColor: c.tileTop, borderColor: c.tileEdge, opacity: pressed ? 0.85 : 1 },
@@ -251,7 +280,8 @@ function Perforation({ bg }: { bg: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { paddingHorizontal: SIDE, paddingBottom: 18 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
   okDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: fonts.semibold, fontSize: 30, letterSpacing: -0.6 },
   sub: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginTop: 10, marginBottom: 20 },
@@ -314,4 +344,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   verifyText: { fontFamily: fonts.semibold, fontSize: 16 },
+  share: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  shareText: { fontFamily: fonts.semibold, fontSize: 15 },
 })
