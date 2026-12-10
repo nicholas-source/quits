@@ -74,7 +74,8 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      ["expo-audio", { "recordAudioAndroid": false, "enableBackgroundPlayback": false }]
     ],
     "experiments": {
       "reactCompiler": true,

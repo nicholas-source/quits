@@ -10,6 +10,7 @@ import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { Charge, ChargeError, chargeErrorText, ChargeErrorCode, createCharge } from '@/features/charge/charge-client'
 import { useShopName } from '@/features/shop/shop-name'
 import { HoldDial } from '@/features/charge/hold-dial'
+import { usePaidChime } from '@/features/charge/paid-chime'
 import { Slip } from '@/features/charge/slip'
 import { fetchStatus, LATE_MS, PayStatus, POLL_MS } from '@/features/charge/status-client'
 import { Receipt } from '@/features/receipt/receipt'
@@ -53,6 +54,7 @@ export function ChargeScreen() {
   const [settled, setSettled] = useState<Settled | null>(null)
   const [failedOnChain, setFailedOnChain] = useState(false)
   const [misses, setMisses] = useState(0)
+  const chime = usePaidChime()
   // Nothing to ask the server when the price is unreadable or there's no wallet to pay into.
   const precheck = !valid ? 'bad_entry' : !account ? 'no_wallet' : null
   const state: State = precheck ? { kind: 'failed', code: precheck } : priced
@@ -113,6 +115,7 @@ export function ChargeScreen() {
           if (!live) return
           if (s.state === 'confirmed' || s.state === 'short') {
             setSettled({ charge: p.charge, status: s })
+            if (s.state === 'confirmed') chime()
             void Haptics.notificationAsync(
               s.state === 'confirmed'
                 ? Haptics.NotificationFeedbackType.Success
@@ -134,7 +137,7 @@ export function ChargeScreen() {
       live = false
       clearTimeout(timer)
     }
-  }, [current, earlier, settled])
+  }, [current, earlier, settled, chime])
 
   const leftMs = current ? current.deadline - now : 0
   const expired = current !== null && !settled && leftMs <= 0
