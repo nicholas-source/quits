@@ -8,7 +8,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { Primary, PrimaryButton } from '@/components/primary-button'
-import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { useSeekerWallet, WrongAccountError } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
 import { INK, INK2, INK3, Paper, PAPER_OK, Perforation, Stamp, WHY_BG, WHY_INK } from '@/features/charge/paper'
 import { fetchStatus, LATE_MS, PayStatus, POLL_MS } from '@/features/charge/status-client'
@@ -245,6 +245,17 @@ export function CheckoutScreen({ token }: { token: string }) {
       setPhase({ kind: 'sent', ledger, line: l, signature, sentAt: Date.now(), slow: false })
     } catch (e) {
       const declined = e instanceof SeekerConnectError && DECLINED.has(e.code)
+      if (e instanceof WrongAccountError) {
+        setPhase({
+          kind: 'ledger',
+          ledger,
+          note: {
+            stamp: 'OTHER WALLET',
+            text: `Your wallet answered with ${short(e.answered)}, not ${short(e.expected)}. Nothing was sent.`,
+          },
+        })
+        return
+      }
       setPhase({
         kind: 'ledger',
         ledger,

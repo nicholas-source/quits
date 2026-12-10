@@ -45,6 +45,19 @@ export interface SeekerWalletContextValue {
 
 const SeekerWalletContext = createContext<SeekerWalletContextValue>({} as SeekerWalletContextValue)
 
+/**
+ * The wallet that answered holds a different account from the one the transaction was built for,
+ * so it could not sign it (a shop on Solflare while Quits was connected to a Phantom account).
+ */
+export class WrongAccountError extends Error {
+  constructor(
+    readonly expected: string,
+    readonly answered: string,
+  ) {
+    super(`The wallet answered with ${answered}, not ${expected}`)
+  }
+}
+
 export function useSeekerWallet() {
   return useContext(SeekerWalletContext)
 }
@@ -121,7 +134,7 @@ export function SeekerWalletProvider({
         return getBase58Decoder().decode(signature)
       },
       async signAndSendBuilt(transaction) {
-        connected()
+        const expected = connected().address
         const sc = await seeker()
         // Every payment authorizes afresh in the same wallet launch. Seeker Connect hands a held
         // token to wallets it treats as pre-2.0 (Phantom among them) through `reauthorize`, which
@@ -138,17 +151,28 @@ export function SeekerWalletProvider({
           ])
           return signed ?? []
         }
-        const signatures = await whileWalletOpen(async () => {
-          try {
-            return await pay()
-          } catch (e) {
-            // A wallet that starts cold can open its side of the channel after the adapter's ~4 s of
-            // connection attempts (Phantom on a Redmi Note 11 under memory pressure: 11 s). By the
-            // second launch it is warm, so one more try is worth it. Nothing was signed either time.
-            if (!(e instanceof SeekerConnectError && e.code === 'association-failed')) throw e
-            return await pay()
-          }
-        })
+        let signatures: Uint8Array[]
+        try {
+          signatures = await whileWalletOpen(async () => {
+            try {
+              return await pay()
+            } catch (e) {
+              // A wallet that starts cold can open its side of the channel after the adapter's ~4 s of
+              // connection attempts (Phantom on a Redmi Note 11 under memory pressure: 11 s). By the
+              // second launch it is warm, so one more try is worth it. Nothing was signed either time.
+              if (!(e instanceof SeekerConnectError && e.code === 'association-failed')) throw e
+              return await pay()
+            }
+          })
+        } catch (e) {
+          // Every payment authorizes afresh, so the chooser can land on a wallet or account other
+          // than the one this transaction pays from. Say that, rather than a bare wallet error.
+          const now = await sc.restore()
+          if (now) await setAuthorization(now)
+          const answered = now?.accounts[0]?.address
+          if (answered && answered !== expected) throw new WrongAccountError(expected, answered)
+          throw e
+        }
         const [signature] = signatures
         await setAuthorization(await sc.restore())
         if (!signature) throw new Error('The wallet returned no signature')

@@ -211,9 +211,21 @@ export function TillScreen() {
               {shopName ? [...shopName][0]?.toLocaleUpperCase() : 'Q'}
             </Text>
           </View>
-          <Text style={[styles.chipText, { color: c.ink }]} numberOfLines={1}>
-            {!account ? 'No wallet yet' : shopName || ellipsify(account.address, 4, '…')}
-          </Text>
+          {account && shopName ? (
+            // Two wallets can carry the same name; the address says which one the money goes to.
+            <View style={styles.chipName}>
+              <Text style={[styles.chipText, styles.chipTight, { color: c.ink }]} numberOfLines={1}>
+                {shopName}
+              </Text>
+              <Text style={[styles.chipAddr, { color: c.text2 }]} numberOfLines={1}>
+                {ellipsify(account.address, 4, '…')}
+              </Text>
+            </View>
+          ) : (
+            <Text style={[styles.chipText, { color: c.ink }]} numberOfLines={1}>
+              {!account ? 'No wallet yet' : ellipsify(account.address, 4, '…')}
+            </Text>
+          )}
           {chain.includes('devnet') ? (
             <Text style={[styles.net, { color: c.bannerInk, backgroundColor: c.banner }]}>DEVNET</Text>
           ) : null}
@@ -346,6 +358,9 @@ const styles = StyleSheet.create({
   avatar: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.semibold, fontSize: 13 },
   chipText: { fontFamily: fonts.medium, fontSize: 14, flexShrink: 1 },
+  chipName: { flexShrink: 1 },
+  chipTight: { lineHeight: 17 },
+  chipAddr: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 15 },
   net: {
     fontFamily: fonts.mono,
     fontSize: 12,
