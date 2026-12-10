@@ -96,3 +96,9 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Why:** each receipt showed once and was gone after Done, so a shop had no record of what it took. A point-of-sale app without one isn't usable for a day of trading.
 **Source of truth:** the chain only. Rows come from the transactions into the shop's USDC account and their Quits memo. Nothing is stored on the server or the phone, so no row can exist without a transaction behind it.
 **Not added:** a customer-side history. The customer's wallet already lists the payment, and their receipt links to it.
+
+## D-018 · Phantom is a known limit; Solflare is the verified wallet · 2026-12-10 · accepted
+**Decision (user, 2026-12-10):** Stop work on Phantom for the hackathon and record it as a limit. Quits is verified with Solflare (E-010). Revisit after judging.
+**What was tried, on a Redmi Note 11 with HyperOS:** Phantom approves Quits' connection every time. A sign-and-send that followed about 50 ms after it was never received. With a 1.2 s pause inside the session (9597b87) Phantom received it (`onSignAndSendTransactionsRequest`, 15:51:59 UTC+1) and showed nothing, neither a signing sheet nor a decline, until the session dropped 90 s later. A sign-only request (`onSignTransactionsRequest`, 15:59:25) went the same way. Nothing was signed or spent. Separately, Phantom blocks quits-flax.vercel.app and quits-till.vercel.app as Solana Pay request origins ("Request blocked").
+**Kept:** the pause, because it is what got the request delivered, and the emulator e2e passes with it (25/25, run on 1a7d260). The sign-only experiment was not committed.
+**Consequences:** the demo and video use Solflare. The README states that Phantom does not yet show Quits' payment requests on Android.
