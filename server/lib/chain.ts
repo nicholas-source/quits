@@ -12,13 +12,15 @@ import type { Paid, StatusDeps } from './status.js'
 const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com'
 const TIMEOUT_MS = 8000
 
-function timed<T>(p: Promise<T>, what: string): Promise<T> {
+/** Every chain read gives up after TIMEOUT_MS, so a hung RPC becomes an error, never a stuck sale. */
+export function timed<T>(p: Promise<T>, what: string, ms = TIMEOUT_MS): Promise<T> {
+  let id: ReturnType<typeof setTimeout> | undefined
   return Promise.race([
     p,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`${what} timed out after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS),
-    ),
-  ])
+    new Promise<T>((_, reject) => {
+      id = setTimeout(() => reject(new Error(`${what} timed out after ${ms / 1000}s`)), ms)
+    }),
+  ]).finally(() => clearTimeout(id))
 }
 
 let rentCache: { lamports: bigint; at: number } | null = null
