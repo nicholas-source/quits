@@ -90,3 +90,9 @@ Append-only. To change a decision, add a new entry that supersedes it.
 **Decision:** The UI pass and the video capture use the user's Redmi Note 11 (Android 13, HyperOS) running a development build over Wireless debugging, with the Mac and the phone both on an MTN MiFi. CI stays the gate and the 360/412 dp capture.
 **Why:** a CI look costs 30–40 min; a dev build reloads a screen change in seconds, and real hardware is what the video should show. No cable fits the Mac (USB-C only) and the phone's hotspot can't host Wireless debugging. A local emulator was ruled out: about 8–10 GB on a disk with 39 GB free.
 **Evidence:** run times of 48384050895 and 48391218147; adb 1.0.41 installed (Homebrew `android-platform-tools`).
+
+## D-017 · Add a Sales screen for the shop · 2026-12-10 · accepted
+**Decision (user, 2026-12-10):** Scope addition. The shop gets a Sales screen listing its past sales, newest first, with the day's totals. Each row shows the naira price, the token paid with, the exact USDC received and the time; a row reopens that sale's receipt with its Verify link. The till gets one entry point, kept away from the keypad and the charge button.
+**Why:** each receipt showed once and was gone after Done, so a shop had no record of what it took. A point-of-sale app without one isn't usable for a day of trading.
+**Source of truth:** the chain only. Rows come from the transactions into the shop's USDC account and their Quits memo. Nothing is stored on the server or the phone, so no row can exist without a transaction behind it.
+**Not added:** a customer-side history. The customer's wallet already lists the payment, and their receipt links to it.
