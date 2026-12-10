@@ -29,6 +29,11 @@
               "scheme": "https",
               "host": "quits-flax.vercel.app",
               "pathPrefix": "/pay"
+            },
+            {
+              "scheme": "https",
+              "host": "quits-till.vercel.app",
+              "pathPrefix": "/pay"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
