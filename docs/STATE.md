@@ -1,9 +1,9 @@
 # State
-_Last verified: 2026-12-11 13:10 UTC_
+_Last verified: 2026-12-11 15:40 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC): every M1 item ticked; M3 under way. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** M4 video: cut the phone footage of 2026-12-11 (video/captures/, gitignored) into the 2:48 script in docs/VIDEO.md with an ElevenLabs voice (Matilda), in Remotion; the motion and judge passes follow. Then the README.
+**Next action:** the user uploads video/out/quits-demo.mp4 (2:14) to YouTube as unlisted; add the link to the README (a comment marks the spot); then `/hackathon submit` drafts the Seeker form and `/hackathon preflight` runs the final checks before 2026-12-14.
 **Blocked on:** nothing. The phone dev loop works (CONTEXT, traps of 2026-12-10).
 
 ## Works (verified this session)
@@ -42,5 +42,5 @@ _Last verified: 2026-12-11 13:10 UTC_
 - C-1 is confirmed on chain for SOL and WIF (E-013); BONK, JUP and USDC are simulated (E-001, E-003). C-2 verified (E-006).
 
 ## Open questions
-- README: written last, when the build is complete (user, 2026-12-09). It must state the limits above.
+- README written 2026-12-11 (a0c285d); its demo-video link waits for the upload. On this laptop's network the system resolver returned stale addresses for quits-flax.vercel.app that timed out (2026-12-11 ~15:30 UTC) while public DNS and quits-till.vercel.app worked: watch for it at submission.
 - Demo burner funding (~$15 SOL) around 2026-12-12, for the filmed non-SOL sale: user
