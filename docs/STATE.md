@@ -1,9 +1,9 @@
 # State
-_Last verified: 2026-12-10 20:40 UTC_
+_Last verified: 2026-12-11 08:20 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC): every M1 item ticked; M3 under way. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** M3 UI pass. Capture every screen and state on the CI emulator at 360 and 412 dp, day and night, put them in one gallery for the user to approve, and fix what a design critique finds first. Then the cold judge.
+**Next action:** M3 cold judging: the `hackathon-judge` subagent scores the first screen and the flow from public artifacts; fix what it finds before any video work. The UI is approved (D-022).
 **Blocked on:** nothing. The phone dev loop works (CONTEXT, traps of 2026-12-10).
 
 ## Works (verified this session)
@@ -16,7 +16,8 @@ _Last verified: 2026-12-10 20:40 UTC_
 | Share on the receipt opens Android's share sheet | phone | E-011 |
 | The till keeps a printed charge when the phone's wallet changes; the shop's receipt appears | phone | E-011, 25bf140 |
 | Own-shop refusal, and the price clock keeps running on refusals | e2e | run 48612204387 |
-| E2E on push 27/27 (connect, errors, till, charge QR the server accepts, checkout refusal, expiry, scanner, Sales, decline, signed-not-sent, unseen send) | run 48612204387 | — |
+| E2E on push 27/27 (connect, errors, till, charge QR the server accepts, checkout refusal, expiry, scanner, Sales, decline, signed-not-sent, unseen send) | run 48735774174 | — |
+| UI pass: every screen at 360 and 412 dp, night and day, reviewed twice and fixed; amounts on screen agree with the exact figures | CI runs 48735773885, 48735774174 (27/27) | E-012, D-022 |
 | Server: RPC calls time out at 8 s (tested) | `server/test/chain-timeout.test.ts` | d9596ae |
 
 ## Deployed
