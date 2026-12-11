@@ -86,7 +86,7 @@ export function Slip({
           <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(COINGECKO)} hitSlop={8}>
             <Text style={styles.attr}>
               {`${attribution} · `}
-              <Text style={styles.attrLink}>Data by Coingecko</Text>
+              <Text style={styles.attrLink}>{'Data\u00a0by\u00a0Coingecko'}</Text>
             </Text>
           </Pressable>
           <Animated.View pointerEvents="none" style={[styles.stamp, stampStyle]}>

@@ -714,7 +714,7 @@ else
     echo "  SKIP   signing: the connected wallet holds no token that can pay ₦100 (stock Fake Wallet; set QUITS_BURNER_KEY)"
     shot 30-sign-skipped
   elif [ "$r" -eq 0 ]; then
-    wait_ocr 'Your wallet turned it down\. Nothing was sent' 20 \
+    wait_ocr 'Your wallet didn.t send it\. Nothing left your wallet' 20 \
       && ok "declined in the wallet: the checkout says nothing was sent" \
       || bad "declined in the wallet" "not shown: ${OCR_SEEN:0:160}"
     shot 31-sign-declined
@@ -722,7 +722,7 @@ else
     # Seeker Connect reports "signed but not submitted" with the same code as a refusal
     # (request-declined), so the checkout can only say what is true of both: nothing was sent.
     if sign_round "wallet signs but does not submit" btn_authorize btn_simulate_transactions_not_submitted; then
-      if wait_ocr 'Your wallet turned it down\. Nothing was sent|Your wallet stopped with an error' 20; then
+      if wait_ocr 'Your wallet didn.t send it\. Nothing left your wallet|Your wallet stopped with an error' 20; then
         state=$(curl -s -m 20 "${QUITS_API:-https://quits-flax.vercel.app}/status/$SIGN_TOKEN" | grep -oE '"state":"[a-z_]+"')
         [ "$state" = '"state":"waiting"' ] \
           && ok "the wallet signs but does not submit: the checkout says nothing was sent, the server still waits" \

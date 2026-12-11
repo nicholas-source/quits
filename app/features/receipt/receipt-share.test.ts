@@ -18,7 +18,7 @@ describe('shareText', () => {
     expect(shareText(100n, sale, '14:02')).toBe(
       [
         'Quits receipt: ₦100 paid in full',
-        'Paid with 0.0012 SOL',
+        'Paid with 0.0011728 SOL',
         'Shop received 0.073263 USDC',
         'Confirmed on Solana at 14:02',
         `Verify: https://explorer.solana.com/tx/${SIG}`,

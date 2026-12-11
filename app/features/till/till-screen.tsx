@@ -334,7 +334,7 @@ function Attribution({ c, rate }: { c: Palette; rate: RateStatus }) {
         onPress={() => void Linking.openURL(COINGECKO_API)}
         style={{ color: c.text2, textDecorationLine: 'underline' }}
       >
-        Data by Coingecko
+        {'Data\u00a0by\u00a0Coingecko'}
       </Text>
     </Text>
   )
@@ -348,8 +348,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 40,
-    paddingLeft: 6,
+    height: 44,
+    paddingLeft: 8,
     paddingRight: 12,
     borderRadius: 99,
     borderWidth: 1,

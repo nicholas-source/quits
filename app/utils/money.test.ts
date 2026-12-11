@@ -115,12 +115,22 @@ describe('pressKey', () => {
 })
 
 describe('formatToken', () => {
-  it('shows four places, rounded half up, without trailing zeros', () => {
-    expect(formatToken(45_020_311n, 6)).toBe('45.0203')
-    expect(formatToken(45_020_350n, 6)).toBe('45.0204')
+  it('shows every base unit up to six places, without trailing zeros', () => {
+    expect(formatToken(45_020_311n, 6)).toBe('45.020311')
+    expect(formatToken(73_095n, 6)).toBe('0.073095')
+    expect(formatToken(1_234_567_891n, 9)).toBe('1.234568')
     expect(formatToken(288_780_100_000n, 5)).toBe('2,887,801')
     expect(formatToken(40_000_000n, 9)).toBe('0.04')
     expect(formatToken(7n, 0)).toBe('7')
+  })
+
+  it('keeps five significant digits below 1, so a quote agrees with its bound', () => {
+    expect(formatToken(1_243_712n, 9)).toBe('0.0012437')
+    expect(formatToken(24_123_456n, 9)).toBe('0.024123')
+  })
+
+  it('still takes an explicit precision', () => {
+    expect(formatToken(45_020_350n, 6, 4)).toBe('45.0204')
   })
 
   it('never shows a real payment as zero', () => {
@@ -139,14 +149,16 @@ describe('formatPremium', () => {
 
 describe('formatBound', () => {
   it('shows the bound at the first precision that differs from the quote', () => {
-    // 0.001200 SOL quoted, 0.001206 at most: four places would read 0.0012 for both.
-    expect(formatBound(1_200_000n, 1_206_000n, 9)).toEqual({ amount: '0.00121', pct: '0.50%' })
+    // 0.0012000 SOL quoted, 0.001206 at most: shown at the quote's own precision, they differ.
+    expect(formatBound(1_200_000n, 1_206_000n, 9)).toEqual({ amount: '0.001206', pct: '0.50%' })
+    // 0.0012437 quoted, 0.0012500 at most: the same five significant digits tell them apart.
+    expect(formatBound(1_243_712n, 1_250_000n, 9)).toEqual({ amount: '0.00125', pct: '0.51%' })
   })
   it('rounds the bound up, never down', () => {
-    expect(formatBound(1_200_000n, 1_214_900n, 9)).toEqual({ amount: '0.00122', pct: '1.25%' })
+    expect(formatBound(1_200_000n, 1_214_901n, 9)).toEqual({ amount: '0.001215', pct: '1.25%' })
   })
-  it('keeps four places when they already differ, and rounds the margin up', () => {
-    expect(formatBound(45_020_311n, 45_470_514n, 6)).toEqual({ amount: '45.4706', pct: '1.00%' })
+  it('keeps the quote\'s precision when they already differ, and rounds the margin up', () => {
+    expect(formatBound(45_020_311n, 45_470_514n, 6)).toEqual({ amount: '45.470514', pct: '1.00%' })
     expect(formatBound(1_000_000n, 1_000_001n, 6)).toEqual({ amount: '1.000001', pct: '0.01%' })
   })
   it('stops at the token decimals', () => {

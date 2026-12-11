@@ -158,9 +158,9 @@ export function ChargeScreen() {
     setAttempt((n) => n + 1)
   }
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
-  // The slip and the footer need about 560 dp below the dial; on a short screen the dial gives way,
+  // The slip and the footer need about 580 dp below the dial; on a short screen the dial gives way,
   // or an expired slip runs under Cancel (seen at 360 x 800 dp).
-  const dial = Math.max(220, Math.min(300, width - 60, height - 560))
+  const dial = Math.max(220, Math.min(300, width - 60, height - 580))
   const trouble = state.kind === 'ready' && (misses >= MISSES_SHOWN || failedOnChain)
   const grey = state.kind === 'failed' || expired || short
   const lightImage = isDay ? (grey ? light.dayGrey : light.day) : grey ? light.nightGrey : light.night
@@ -213,7 +213,10 @@ export function ChargeScreen() {
         <View style={styles.dial}>
           <HoldDial c={c} size={dial} left={current && !settled ? leftMs / current.charge.holdMs : 0} />
         </View>
-        <Text style={[styles.label, { color: c.text2 }]}>CHARGING</Text>
+        {/* On the grey light text2 is too faint (about 4:1); a finished charge also stops saying CHARGING. */}
+        <Text style={[styles.label, { color: grey ? c.ink : c.text2 }]}>
+          {expired ? 'CHARGE ENDED' : 'CHARGING'}
+        </Text>
         <View style={styles.amountRow} accessible accessibilityLabel={`Charging ${formatNaira(naira)}`}>
           <Text style={[styles.currency, { color: c.text2 }]}>₦</Text>
           <Text style={[styles.amount, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit>

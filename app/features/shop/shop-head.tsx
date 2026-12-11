@@ -14,11 +14,14 @@ export function ShopHead({
   name,
   merchant,
   right,
+  strong,
 }: {
   c: Palette
   name: string
   merchant: string
   right?: ReactNode
+  /** On the grey refusal light, secondary text is drawn in ink so it stays readable. */
+  strong?: boolean
 }) {
   const initial = name ? [...name][0]?.toLocaleUpperCase() : null
   return (
@@ -30,7 +33,7 @@ export function ShopHead({
         <Text style={[styles.name, { color: c.ink }]} numberOfLines={2}>
           {name || `Shop ${short(merchant)}`}
         </Text>
-        <Text style={[styles.sub, { color: c.text2 }]} numberOfLines={1}>
+        <Text style={[styles.sub, { color: strong ? c.ink : c.text2 }]} numberOfLines={1}>
           {name ? (
             <>
               {'asks you to pay · '}

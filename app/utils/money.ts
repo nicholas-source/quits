@@ -53,11 +53,23 @@ export function formatRate(ngnPerUsdc: string): string {
 }
 
 /**
- * A token amount in base units as "45.0203": up to `places` decimals, rounded half up, trailing
- * zeros dropped. An amount too small to show at that precision is shown in full instead of as 0.
+ * How many decimals a token amount needs so it agrees with the exact figures beside it: up to 6
+ * (every base unit of a 6-decimal token) for 1 or more, five significant digits below 1.
  */
-export function formatToken(amount: bigint, decimals: number, places = 4): string {
-  const shown = Math.min(places, decimals)
+export function tokenPlaces(amount: bigint, decimals: number): number {
+  const one = 10n ** BigInt(decimals)
+  if (amount >= one || amount <= 0n) return Math.min(6, decimals)
+  const zeros = decimals - amount.toString().length
+  return Math.min(decimals, zeros + 5)
+}
+
+/**
+ * A token amount in base units as "45.020311": up to `places` decimals (by default `tokenPlaces`),
+ * rounded half up, trailing zeros dropped. An amount too small to show at that precision is shown
+ * in full instead of as 0.
+ */
+export function formatToken(amount: bigint, decimals: number, places?: number): string {
+  const shown = Math.min(places ?? tokenPlaces(amount, decimals), decimals)
   const unit = 10n ** BigInt(decimals - shown)
   let units = shown < decimals ? (amount + unit / 2n) / unit : amount
   let d = shown
@@ -72,12 +84,12 @@ export function formatToken(amount: bigint, decimals: number, places = 4): strin
 }
 
 /**
- * The most a payment can take, shown so it reads differently from the quote: "0.001206" next to
- * "0.0012", at the first precision where the two differ (4 places at least, rounded up), and the margin over
+ * The most a payment can take, shown so it reads differently from the quote: "0.0012061" next to
+ * "0.0012", at the first precision where the two differ (at least the quote's own, rounded up), and the margin over
  * the quote as a percentage rounded up, "0.50%".
  */
 export function formatBound(need: bigint, maxIn: bigint, decimals: number): { amount: string; pct: string } {
-  let places = Math.min(4, decimals)
+  let places = tokenPlaces(need, decimals)
   while (places < decimals && formatToken(need, decimals, places) === formatToken(maxIn, decimals, places)) places++
   const bps = need > 0n ? ((maxIn - need) * 10_000n + need - 1n) / need : 0n
   // Rounded up, so the bound shown is never less than what the payment may take.

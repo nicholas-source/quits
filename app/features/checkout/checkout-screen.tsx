@@ -263,7 +263,7 @@ export function CheckoutScreen({ token }: { token: string }) {
         // Seeker Connect reports a refusal and a wallet that signed but didn't submit with the same
         // code (request-declined, seen with Fake Wallet), so the words must be true of both.
         note: declined
-          ? { stamp: 'NOT SENT', text: 'Your wallet turned it down. Nothing was sent.' }
+          ? { stamp: 'NOT SENT', text: 'Your wallet didn’t send it. Nothing left your wallet.' }
           : { stamp: 'WALLET ERROR', text: 'Your wallet stopped with an error. Check it before trying again.' },
       })
     }
@@ -333,6 +333,12 @@ export function CheckoutScreen({ token }: { token: string }) {
   // wallet with nothing that can pay.
   const nothingPays = phase.kind === 'ledger' && !chosen
   const grey = expired || nothingPays || phase.kind === 'failed' || phase.kind === 'refused' || phase.kind === 'settled'
+  // Whether a slip or the token list is on screen: each carries its own Coingecko credit.
+  const listsTokens =
+    !!account &&
+    !expired &&
+    (phase.kind === 'ledger' ||
+      ((phase.kind === 'preparing' || phase.kind === 'signing' || phase.kind === 'sent') && !!chosen))
 
   return (
     <Frame c={c} isDay={isDay} grey={grey}>
@@ -341,9 +347,10 @@ export function CheckoutScreen({ token }: { token: string }) {
           c={c}
           name={preview.shop}
           merchant={ledger?.merchant ?? preview.merchant}
+          strong={grey}
           right={
             !inFlight && phase.kind !== 'settled' ? (
-              <Text style={[styles.hold, { color: expired ? c.no : c.text2 }]}>
+              <Text style={[styles.hold, { color: grey ? c.ink : c.text2 }]}>
                 {expired ? 'expired' : clock(leftMs)}
               </Text>
             ) : null
@@ -361,6 +368,17 @@ export function CheckoutScreen({ token }: { token: string }) {
           <Text style={{ color: c.ink, fontFamily: fonts.semibold }}>{`${formatUsdc(usdcMicro)} USDC`}</Text>. If it
           can’t, nothing leaves your wallet.
         </Text>
+        {listsTokens ? null : (
+          // The USDC figure is the naira price at Coingecko's rate; when no slip carries the credit, this line does.
+          <Text
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(COINGECKO)}
+            style={[styles.credit, { color: grey ? c.ink : c.text2 }]}
+          >
+            {'Naira converted at the Coingecko rate · '}
+            <Text style={styles.creditLink}>{'Data\u00a0by\u00a0Coingecko'}</Text>
+          </Text>
+        )}
 
         {phase.kind === 'failed' && !(expired && phase.code === 'own_shop') ? (
           <Notice
@@ -681,6 +699,8 @@ const styles = StyleSheet.create({
   cur: { fontFamily: fonts.light, fontSize: 32, marginTop: 8, marginRight: 2 },
   amount: { fontFamily: fonts.medium, letterSpacing: -3, includeFontPadding: false, flexShrink: 1 },
   promise: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  credit: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, marginTop: 6 },
+  creditLink: { textDecorationLine: 'underline' },
   sel: { marginTop: 20, padding: 18, borderRadius: 28, borderWidth: 1.5 },
   skeleton: { borderWidth: 1, minHeight: 120, justifyContent: 'center' },
   slip: { marginTop: 20, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 16 },
