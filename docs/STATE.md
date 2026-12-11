@@ -1,9 +1,9 @@
 # State
-_Last verified: 2026-12-11 15:40 UTC_
+_Last verified: 2026-12-11 18:45 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC): every M1 item ticked; M3 under way. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** the user uploads video/out/quits-demo.mp4 (2:14) to YouTube as unlisted; add the link to the README (a comment marks the spot); then `/hackathon submit` drafts the Seeker form and `/hackathon preflight` runs the final checks before 2026-12-14.
+**Next action:** submitted 2026-12-11 (E-014); the repo is judged as tagged `submission` (c089fd1). Keep the server up through judging (results 2026-12-22). After judging: sweep the test wallets (burner GKnt…, test shop GUoR…, and the customer account's leftovers) into one wallet the user names, then delete the burner key here and in GitHub secrets.
 **Blocked on:** nothing. The phone dev loop works (CONTEXT, traps of 2026-12-10).
 
 ## Works (verified this session)

@@ -50,7 +50,7 @@ filmed. Nothing that leads to the video starts until the user has approved the s
 - [x] Claim the Coingecko Analyst key; set in Vercel production (`/api/health` reports plan pro, 2026-12-09)
 - [x] ElevenLabs API key in `.env.local` (set by the user; confirmed present 2026-12-09)
 - [x] Fund the demo burner with ~$15 of SOL around 2026-12-12 (swept back after the video): the user funded their own Solflare customer account (4eTo…) on 2026-12-11; leftovers to be swept after submission
-- [ ] Upload the final mp4 (YouTube unlisted) and submit the form on 2026-12-14
+- [x] Upload the final mp4 (YouTube unlisted) and submit the form on 2026-12-14: submitted 2026-12-11, three days early; video https://youtu.be/gTywCgkNek8, APK v0.1.1, repo tagged `submission` (c089fd1) (E-014)
 
 ## Cut list
 Things deliberately not being built. Each entry links the DECISIONS entry that cut it.
