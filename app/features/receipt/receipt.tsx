@@ -176,9 +176,9 @@ export function Receipt({
               />
             ) : null}
             {viaUsdc ? (
-              <Row k="Market check" v="paid in USDC, no swap" />
+              <Row k="Price vs Coingecko" v="USDC, no swap" />
             ) : status.premiumBps !== null ? (
-              <Row k="Market check" v={`${formatPremium(status.premiumBps)} · fair`} />
+              <Row k="Price vs Coingecko" v={`${formatPremium(status.premiumBps)} · fair`} />
             ) : null}
             <Row k={settled ? 'Settled rate' : 'Rate'} v={`₦${formatRate(ngnPerUsdc)} / USDC`} last />
             {settled && (viaUsdc || status.premiumBps === null) ? null : (

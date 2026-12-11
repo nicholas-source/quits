@@ -7,7 +7,14 @@
 <meta name="description" content="Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.">
 <meta property="og:title" content="Quits">
 <meta property="og:description" content="Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.">
-<meta property="og:image" content="https://quits-flax.vercel.app/quits-icon.png">
+<meta property="og:image" content="https://quits-flax.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three Quits screens: the till charging 7,500 naira, the customer's checkout paying in SOL, and the paid-in-full receipt.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Quits">
+<meta name="twitter:description" content="Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.">
+<meta name="twitter:image" content="https://quits-flax.vercel.app/og.jpg">
 <meta property="og:url" content="https://quits-flax.vercel.app/">
 <meta name="theme-color" content="#080706">
 <link rel="icon" href="/quits-icon.png">
@@ -56,6 +63,16 @@
   .links { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
   footer { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid color-mix(in srgb, var(--text3) 30%, transparent); font-size: .875rem; color: var(--text3); }
   footer p { color: var(--text3); }
+  .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0 .5rem; }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--text3) 30%, transparent); }
+  .shots figcaption { font-size: .8rem; color: var(--text3); margin-top: .4rem; line-height: 1.35; }
+  .sales { margin: 0; padding: 0; list-style: none; }
+  .sales li { padding: .7rem 0; border-top: 1px solid color-mix(in srgb, var(--text3) 25%, transparent); color: var(--text2); }
+  .sales li:first-child { border-top: 0; }
+  .sales code, .mono { font: 400 .85rem/1.5 "Geist Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+  ul.limits { margin: 0; padding-left: 1.1rem; color: var(--text2); }
+  ul.limits li { margin: 0 0 .5rem; }
 </style>
 </head>
 <body>
@@ -72,6 +89,29 @@
       <li><span><strong>One transaction, signed once.</strong> A Jupiter swap delivers the exact USDC amount into the shop's account. If it can't, the transaction fails and nothing moves.</span></li>
     </ol>
   </div></div>
+
+  <section>
+    <h2 class="label">Proof on Solana mainnet</h2>
+    <p>Two sales made with the app on an Android phone, paid with Solflare in SOL. In each, the customer signed one transaction, the shop's USDC account received exactly the quoted amount, and the memo records Coingecko's verdict on the route.</p>
+    <ul class="sales">
+      <li>₦100 paid in SOL, shop received <strong>0.073105 USDC</strong>, memo <span class="mono">fair -20bps</span><br><a href="https://explorer.solana.com/tx/3UdDvxB5kr22xknJRCMaTKxs5DZLCwCqFRZdijvevXYr4QbU2oEMUnJ8kLzAdmeLkxHRdYCGHRgz6VqPGQEW9jjp">View on Explorer</a></li>
+      <li>₦100 paid in SOL, shop received <strong>0.073137 USDC</strong>, memo <span class="mono">fair 10bps</span><br><a href="https://explorer.solana.com/tx/iuRveGXzsja6MMPHDCwksYzUU4cocZepTEGAVehjRsXkAgNYYjcaub8gfJpgF61d7bZRsZXdxkFD6SRjzWb3cQN">View on Explorer</a></li>
+    </ul>
+    <div class="shots">
+      <figure><img src="/shot-till.jpg" alt="The till charging 7,500 naira, showing the USDC the shop receives at the Coingecko rate" width="480" height="1067" loading="lazy"><figcaption>The till</figcaption></figure>
+      <figure><img src="/shot-checkout.jpg" alt="The customer's checkout paying 100 naira in SOL, with a fair-price check against Coingecko" width="480" height="1067" loading="lazy"><figcaption>The customer's checkout</figcaption></figure>
+      <figure><img src="/shot-receipt.jpg" alt="The receipt after the second sale: paid in full, the shop's USDC read back from the chain" width="480" height="1067" loading="lazy"><figcaption>The receipt, after the chain confirmed</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="label">Limits today</h2>
+    <ul class="limits">
+      <li>Customers pay inside the Quits app. Solflare's own scanner blocks Quits' payment links as a suspected scam site, and Phantom on Android does not show Quits' payment requests.</li>
+      <li>Only SOL has been paid on mainnet so far. On 8 December, WIF, BONK, JUP and USDC payments passed in mainnet simulation.</li>
+      <li>The code has not been audited.</li>
+    </ul>
+  </section>
 
   <section>
     <h2 class="label">About this address</h2>
