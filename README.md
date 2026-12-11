@@ -9,7 +9,7 @@
 
 [![android](https://github.com/nicholas-source/quits/actions/workflows/android.yml/badge.svg)](https://github.com/nicholas-source/quits/actions/workflows/android.yml)
 [![server](https://github.com/nicholas-source/quits/actions/workflows/server.yml/badge.svg)](https://github.com/nicholas-source/quits/actions/workflows/server.yml)
-[![APK](https://img.shields.io/badge/APK-v0.1.0-ff5a1f)](https://github.com/nicholas-source/quits/releases/tag/v0.1.0)
+[![APK](https://img.shields.io/badge/APK-v0.1.1-ff5a1f)](https://github.com/nicholas-source/quits/releases/tag/v0.1.1)
 [![mainnet sale](https://img.shields.io/badge/mainnet-%E2%82%A67%2C500%20paid%20in%20WIF-15130f)](https://explorer.solana.com/tx/34KoQVfTZ3pGgJjuMoxfbb3Eeru5zoW66PgXfhsLp9Yavdw6HQTpsHrc7NptitsxNDJbi1uEVjFNL1rmgp6VsVd7)
 
 ## Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
@@ -18,8 +18,7 @@ Quits is an Android till for a shop that prices in naira. The customer pays with
 
 The hard part is the shop's side. A shop that accepts a volatile token carries the price risk and the swap. With ExactOut the shop's amount is fixed and only the customer's side can move, and Coingecko refuses the routes that would make that unfair to the customer.
 
-**Links:** [landing page](https://quits-flax.vercel.app) · [Android test build (APK)](https://github.com/nicholas-source/quits/releases/tag/v0.1.0) · [run it locally](#run-it-locally) · [evidence and claims](docs/EVIDENCE.md)
-<!-- Demo video: add the YouTube link here once it is uploaded. -->
+**Links:** [demo video (2:14)](https://youtu.be/gTywCgkNek8) · [Android test build (APK)](https://github.com/nicholas-source/quits/releases/tag/v0.1.1) · [try it yourself](#try-it-yourself) · [landing page](https://quits-flax.vercel.app) · [run it locally](#run-it-locally) · [evidence and claims](docs/EVIDENCE.md)
 
 ## Proof: nothing here is a mockup
 
@@ -29,7 +28,7 @@ Every figure below came from mainnet and can be checked without trusting this fi
 - **₦100 paid in SOL, twice.** 0.073105 USDC to the shop, memo `fair -20bps` ([Explorer](https://explorer.solana.com/tx/3UdDvxB5kr22xknJRCMaTKxs5DZLCwCqFRZdijvevXYr4QbU2oEMUnJ8kLzAdmeLkxHRdYCGHRgz6VqPGQEW9jjp)); 0.073137 USDC, memo `fair 10bps` ([Explorer](https://explorer.solana.com/tx/iuRveGXzsja6MMPHDCwksYzUU4cocZepTEGAVehjRsXkAgNYYjcaub8gfJpgF61d7bZRsZXdxkFD6SRjzWb3cQN)).
 - **A thin token refused.** The checkout lists JOBCOIN as NOT TAKEN: "Quits won't take jobcoin for this sale: 24 h volume $42,750 is under $100,000." Nothing was signed. [Screenshot](docs/evidence/E-013-wif-sale-refusal/jobcoin-refused.png)
 - **The app, end to end, on every push.** CI builds the release APK and drives it on an Android emulator with a test wallet: connect, charge, checkout refusals, expiry, the scanner, Sales, a declined signature, a signed-but-unsent payment. 27 checks. [android workflow](https://github.com/nicholas-source/quits/actions/workflows/android.yml)
-- **The build a judge can install.** [Release v0.1.0](https://github.com/nicholas-source/quits/releases/tag/v0.1.0), built by that CI run. The APK holds no API key: Coingecko and RPC keys stay on the server.
+- **The build a judge can install.** [Release v0.1.1](https://github.com/nicholas-source/quits/releases/tag/v0.1.1), built by that CI run. The APK holds no API key: Coingecko and RPC keys stay on the server.
 
 ### Verify without trusting this README
 
@@ -56,6 +55,17 @@ git clone https://github.com/nicholas-source/quits && cd quits
 cd server && npm ci && npm test   # 96 tests (2 more run against mainnet with MAINNET=1)
 cd ../app && npm ci && npm test   # 128 tests
 ```
+
+## Try it yourself
+
+One Android phone and one wallet app are enough. You need two accounts in the wallet (tested with Solflare): one for the shop and one for the customer, each with a little SOL.
+
+1. Install the [APK](https://github.com/nicholas-source/quits/releases/tag/v0.1.1). With the shop account active in your wallet, open Quits, tap **Connect a wallet**, and name the shop.
+2. If the till asks, tap **Open your USDC account**: one signature, a one-time SOL deposit for the shop's USDC account.
+3. Switch your wallet's active account to the customer account.
+4. On the till, type **100** (₦100, about 0.07 USD) and tap **Charge**.
+5. Tap **Pay on this phone** under the slip, then **Use a different wallet**, and approve: Quits connects the customer account.
+6. Pick a token that passes (SOL works) and tap **Pay**. Approve the one signature. The receipt appears once Solana confirms, with the shop's USDC read back from the transaction.
 
 ## How a sale works
 
