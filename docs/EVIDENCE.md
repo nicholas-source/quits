@@ -13,6 +13,7 @@ from before then show the old IDs: `docs/evidence/sha-map.txt` maps them.
 | C-5 | Customers pay inside the Quits app. Solflare's own scanner blocks Quits' payment links as a suspected scam site, and Phantom on Android does not show Quits' payment requests. | landing page, "Limits today"; README (to come) | D-018, D-021, E-010 (solflare-scam-block*.png, phantom-request-blocked.png) | verified (limits, observed 2026-12-10) | 2026-12-11 |
 | C-6 | Only SOL has been paid on mainnet so far. On 8 December, WIF, BONK, JUP and USDC payments passed in mainnet simulation. | landing page, "Limits today" | E-001 (SOL, BONK, WIF, JUP), E-003 (WIF, BONK, SOL, USDC); dated, because a re-run on 2026-12-11 with `scripts/payer-ata-sim.mjs` found no suitable holders on public RPC | verified (dated) | 2026-12-11 |
 | C-7 | The code has not been audited. | landing page, "Limits today" | no audit was commissioned | verified | 2026-12-11 |
+| C-8 | Quits is in development. An Android test build is on GitHub; it is not on any app store. | landing page, "About this address"; release v0.1.0 notes | https://github.com/nicholas-source/quits/releases/tag/v0.1.0 (APK from CI run 48746822040 on 1738e3a, 27/27 e2e; scanned 2026-12-11: no API key, RPC key or secret in the bundle) | verified | 2026-12-11 |
 
 ## Proofs
 | # | Date | Claim | Proof | Commit |
