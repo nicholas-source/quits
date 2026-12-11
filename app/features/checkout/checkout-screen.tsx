@@ -607,7 +607,7 @@ function Others({ c, lines, onPick }: { c: Palette; lines: Line[]; onPick: (mint
               <Text style={[styles.oSym, { color: can ? c.ink : c.text2 }]}>{l.symbol}</Text>
               <Text
                 style={[styles.oSub, { color: v.ok || can || !refusal.serious ? c.text2 : c.no }]}
-                numberOfLines={v.ok ? 1 : 3}
+                numberOfLines={v.ok ? 1 : 5}
               >
                 {sub}
               </Text>

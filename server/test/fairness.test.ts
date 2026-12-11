@@ -55,6 +55,13 @@ describe('judgeRoute', () => {
     })
   })
 
+  it('names the volume and the minimum in readable dollars', () => {
+    const thin = { ...wif, volume24hUsd: 32_349.4 }
+    expect(judgeRoute({ ...base, token: thin, inAmount: 45_334_826n })).toMatchObject({
+      detail: '24 h volume $32,349 is under $100,000',
+    })
+  })
+
   it('refuses when Coingecko has no price, or a stale one', () => {
     expect(judgeRoute({ ...base, token: null, inAmount: 1n })).toMatchObject({
       ok: false,

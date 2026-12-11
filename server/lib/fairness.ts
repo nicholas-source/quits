@@ -11,6 +11,9 @@ export const MIN_VOLUME_USD = 100_000
 /** A Coingecko price older than this is not used to referee a sale. */
 export const PRICE_MAX_AGE_MS = 10 * 60_000
 
+/** Whole dollars with thousands separators, as "32,349". Display only. */
+const usd = (x: number): string => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+
 export type Dec = { int: bigint; scale: number }
 
 /** A positive finite number as an exact decimal of its 15 significant digits. 1.8995e-6 → {18995…, 20}. */
@@ -59,7 +62,7 @@ export function judgeRoute(a: {
     return {
       ok: false,
       reason: 'thin_market',
-      detail: `24 h volume $${Math.round(a.token.volume24hUsd)} is under $${MIN_VOLUME_USD}`,
+      detail: `24 h volume $${usd(a.token.volume24hUsd)} is under $${usd(MIN_VOLUME_USD)}`,
     }
   }
   const pIn = decFromNumber(a.token.usd)
