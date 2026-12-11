@@ -1,0 +1,12 @@
+# Reviewed 2026-12-11: none of these is a secret.
+# accountKey entries are public Solana account addresses in saved mainnet transactions (getTransaction output).
+# CHARGE_SECRET in server/test/charge.test.ts is a dummy value the tests sign with.
+8328d456010a169ac528f5ab87b4fe2273c487d2:docs/evidence/E-013-wif-sale-refusal/sale-tx.json:generic-api-key:1
+8328d456010a169ac528f5ab87b4fe2273c487d2:docs/evidence/E-013-wif-sale-refusal/sale-tx.json:generic-api-key:1
+e3208aff3a112b589e85d1421cabdb7f61fdb90d:docs/evidence/E-011-chime-share/sale-tx.json:generic-api-key:1
+e3208aff3a112b589e85d1421cabdb7f61fdb90d:docs/evidence/E-011-chime-share/sale-tx.json:generic-api-key:1
+25cfecded23e146bbec8c61605b109f95e610f00:docs/evidence/E-010-real-wallet/sale-tx.json:generic-api-key:1
+05803c595edf7cfd2095e1abc613f0f0a1443fbe:docs/evidence/E-008-self-sale-both-receipts/transaction.json:generic-api-key:1
+3f0c090a070c4c6a20d8d8728ef314b1b5aa205b:server/test/charge.test.ts:generic-api-key:13
+e63d1e0cca7115c5b2e3a9f5fba69027b5436597:docs/evidence/E-006-first-mainnet-sale/transaction.json:generic-api-key:1
+e63d1e0cca7115c5b2e3a9f5fba69027b5436597:docs/evidence/E-006-first-mainnet-sale/transaction.json:generic-api-key:1
