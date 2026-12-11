@@ -1,9 +1,9 @@
 # State
-_Last verified: 2026-12-11 08:20 UTC_
+_Last verified: 2026-12-11 09:40 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC): every M1 item ticked; M3 under way. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** M3 cold judging: the `hackathon-judge` subagent scores the first screen and the flow from public artifacts; fix what it finds before any video work. The UI is approved (D-022).
+**Next action:** the burner session (user funds ~$15, approves each spend): a ₦7,500 sale paid in WIF or BONK on mainnet, and a thin token refused live with its reason, both filmed. These are the cold judge's top two findings (PLAN, M3 cold judging). Then the video (M4).
 **Blocked on:** nothing. The phone dev loop works (CONTEXT, traps of 2026-12-10).
 
 ## Works (verified this session)
@@ -18,13 +18,15 @@ _Last verified: 2026-12-11 08:20 UTC_
 | Own-shop refusal, and the price clock keeps running on refusals | e2e | run 48612204387 |
 | E2E on push 27/27 (connect, errors, till, charge QR the server accepts, checkout refusal, expiry, scanner, Sales, decline, signed-not-sent, unseen send) | run 48735774174 | — |
 | UI pass: every screen at 360 and 412 dp, night and day, reviewed twice and fixed; amounts on screen agree with the exact figures | CI runs 48735773885, 48735774174 (27/27) | E-012, D-022 |
+| Landing page shows both mainnet sales, the limits and a preview image; Android test build published | live page, release v0.1.0, sales re-read over RPC | C-4 to C-8 |
 | Server: RPC calls time out at 8 s (tested) | `server/test/chain-timeout.test.ts` | d9596ae |
 
 ## Deployed
 | What | Network or environment | Address / URL | Last checked |
 |---|---|---|---|
 | server (charge, pay, status, options, rate, sales, health) | Vercel production, Root Directory `server`; QR origin `PUBLIC_ORIGIN` | https://quits-flax.vercel.app (also quits-till.vercel.app) | 2026-12-10 |
-| Repo + CI | GitHub, public | https://github.com/nicholas-source/quits | 2026-12-10 |
+| Repo + CI | GitHub, public | https://github.com/nicholas-source/quits | 2026-12-11 |
+| Android test build | GitHub release (prerelease) | https://github.com/nicholas-source/quits/releases/tag/v0.1.0 | 2026-12-11 |
 
 ## Known limits (recorded)
 - Solflare's own Solana Pay scanner blocks Quits' payment link as a scam site on both vercel.app addresses (D-021). Customers pay through Quits; the slip says "Scan with Quits to pay".
