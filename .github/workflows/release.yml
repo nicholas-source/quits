@@ -1,0 +1,58 @@
+name: release
+
+# Publishes the APK a passing android run built, as a GitHub prerelease. The APK never leaves
+# GitHub: it is taken from that run's artifact, its bundle is scanned for keys, then published.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'android run whose quits-apk artifact to publish'
+        required: true
+      tag:
+        description: 'release tag, e.g. v0.1.1'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: quits-apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Check the run passed, and find its commit
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r conclusion sha < <(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}" --jq '[.conclusion, .head_sha] | @tsv')
+          [ "$conclusion" = "success" ] || { echo "run ${{ inputs.run_id }} did not pass ($conclusion)"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Scan the app bundle for keys
+        run: |
+          unzip -q -o apk/app-release.apk assets/index.android.bundle -d bundle
+          found=0
+          for pat in 'CG-[A-Za-z0-9]{20,}' 'x[-_]cg[-_]pro[-_]api[-_]key' 'api-key=[A-Za-z0-9-]{20,}' 'COINGECKO_API_KEY' 'CHARGE_SECRET' 'ELEVENLABS' 'BEGIN (RSA|EC|OPENSSH) PRIVATE'; do
+            n=$(grep -Eao "$pat" bundle/assets/index.android.bundle | wc -l)
+            echo "$pat: $n"
+            [ "$n" -eq 0 ] || found=1
+          done
+          [ "$found" -eq 0 ] || { echo "a key pattern is in the bundle; not publishing"; exit 1; }
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          cp apk/app-release.apk "quits-${{ inputs.tag }}.apk"
+          sum=$(sha256sum "quits-${{ inputs.tag }}.apk" | cut -d' ' -f1)
+          { cat "docs/release/${{ inputs.tag }}.md"; echo; echo "SHA-256 of the APK: \`$sum\`"; } > notes.md
+          gh release create "${{ inputs.tag }}" "quits-${{ inputs.tag }}.apk" \
+            --target "${{ steps.run.outputs.sha }}" --prerelease \
+            --title "Quits ${TAG#v}, Android test build" --notes-file notes.md
