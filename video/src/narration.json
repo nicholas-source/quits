@@ -12,7 +12,7 @@
     },
     {
       "id": "b03",
-      "text": "The customer opens the charge in Quits, and every token they hold is checked against the market."
+      "text": "The customer opens the charge in Quits and connects their wallet. Quits reads every token they hold and checks each one against the Coingecko market."
     },
     {
       "id": "b04",

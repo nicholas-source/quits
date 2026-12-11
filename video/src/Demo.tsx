@@ -56,10 +56,10 @@ const BEATS: Beat[] = [
     ],
   },
   {
-    id: 'b03', sec: 6.4,
-    caption: 'The customer opens the charge in Quits.',
-    sub: 'Every token they hold is checked against the Coingecko market before anything is signed.',
-    shots: [v('captures/b03-read.mp4', 6.4, 5.33)],
+    id: 'b03', sec: 9.8,
+    caption: 'The customer opens the charge and connects their wallet.',
+    sub: 'Solflare connects over Mobile Wallet Adapter. Every token the customer holds is checked against the Coingecko market before anything is signed.',
+    shots: [v('captures/b03-connect.mp4', 9.8, 7.47)],
   },
   {
     id: 'b04', sec: 17.8,
