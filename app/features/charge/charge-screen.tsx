@@ -4,10 +4,18 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Path } from 'react-native-svg'
 import { Primary, PrimaryButton } from '@/components/primary-button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { day, fonts, light, night, Palette } from '@/constants/theme'
-import { Charge, ChargeError, chargeErrorText, ChargeErrorCode, createCharge } from '@/features/charge/charge-client'
+import {
+  Charge,
+  ChargeError,
+  chargeErrorText,
+  ChargeErrorCode,
+  chargeToken,
+  createCharge,
+} from '@/features/charge/charge-client'
 import { useShopName } from '@/features/shop/shop-name'
 import { HoldDial } from '@/features/charge/hold-dial'
 import { usePaidChime } from '@/features/charge/paid-chime'
@@ -146,6 +154,7 @@ export function ChargeScreen() {
 
   const leftMs = current ? current.deadline - now : 0
   const expired = current !== null && !settled && leftMs <= 0
+  const payHere = state.kind === 'ready' && !expired && !settled ? chargeToken(state.charge.link) : null
   useEffect(() => {
     if (expired) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
   }, [expired])
@@ -214,9 +223,7 @@ export function ChargeScreen() {
           <HoldDial c={c} size={dial} left={current && !settled ? leftMs / current.charge.holdMs : 0} />
         </View>
         {/* On the grey light text2 is too faint (about 4:1); a finished charge also stops saying CHARGING. */}
-        <Text style={[styles.label, { color: grey ? c.ink : c.text2 }]}>
-          {expired ? 'CHARGE ENDED' : 'CHARGING'}
-        </Text>
+        <Text style={[styles.label, { color: grey ? c.ink : c.text2 }]}>{expired ? 'CHARGE ENDED' : 'CHARGING'}</Text>
         <View style={styles.amountRow} accessible accessibilityLabel={`Charging ${formatNaira(naira)}`}>
           <Text style={[styles.currency, { color: c.text2 }]}>₦</Text>
           <Text style={[styles.amount, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -268,6 +275,28 @@ export function ChargeScreen() {
           </>
         ) : (
           <>
+            {/* The customer can pay on this phone too: the same checkout a scanned code opens, for this charge. */}
+            {payHere ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Opens the checkout for this charge on this phone"
+                onPress={() => router.push(`/pay/${payHere}`)}
+                hitSlop={8}
+                style={styles.payHere}
+              >
+                <Text style={[styles.payHereText, { color: c.ink }]}>Pay on this phone</Text>
+                <Svg width={14} height={14} viewBox="0 0 14 14" accessible={false}>
+                  <Path
+                    d="M3 7h8M7.5 3.5 11 7l-3.5 3.5"
+                    stroke={c.ink}
+                    strokeWidth={1.6}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </Pressable>
+            ) : null}
             <View style={styles.waitRow}>
               <View style={styles.live}>
                 <View
@@ -334,6 +363,15 @@ const styles = StyleSheet.create({
   failedText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
   foot: { paddingHorizontal: 12, gap: 14 },
   cancelAbove: { alignSelf: 'center' },
+  payHere: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 16,
+  },
+  payHereText: { fontFamily: fonts.medium, fontSize: 15 },
   cancel: { fontFamily: fonts.medium, fontSize: 15, paddingVertical: 6 },
   waitRow: {
     flexDirection: 'row',

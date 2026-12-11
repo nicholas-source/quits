@@ -530,8 +530,16 @@ echo "=== till and charge ==="
 # and the clock stands still; until then it is captured as screenshots.
 checkout_test() {  # <charge token>
   local tok="$1" ledger='' txt _
-  $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$tok" "$APP" >/dev/null 2>&1
-  sleep 6; shot 15-checkout-live
+  # Open it as one phone does: "Pay on this phone" on the till's slip, found by OCR because the
+  # ticking clock keeps the charge screen from being dumped. The link is the one route a judge
+  # with a single phone has from the till to the checkout.
+  if tap_button '^phone$' && wait_ocr 'The shop gets exactly' 25; then
+    ok "Pay on this phone opens the checkout for this charge"
+  else
+    bad "Pay on this phone" "the checkout did not open from the till: ${OCR_SEEN:0:120}"
+    $ADB shell am start -a android.intent.action.VIEW -d "quits://pay/$tok" "$APP" >/dev/null 2>&1
+  fi
+  sleep 4; shot 15-checkout-live
   # While the clock runs, read the screen as the customer does: OCR on screenshots. Body text
   # reads reliably; the header over the bright light does not, so the name is checked later.
   if command -v tesseract >/dev/null; then

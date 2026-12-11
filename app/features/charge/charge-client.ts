@@ -76,6 +76,12 @@ const KNOWN: ChargeErrorCode[] = [
   'not_configured',
 ]
 
+/** The token at the end of a charge's link, which the checkout route takes: `/pay/<token>`. Null if absent. */
+export function chargeToken(link: string): string | null {
+  const m = /\/pay\/([A-Za-z0-9_-]+)$/.exec(link)
+  return m ? (m[1] ?? null) : null
+}
+
 export async function createCharge(
   merchant: string,
   naira: bigint,

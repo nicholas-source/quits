@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ChargeError, chargeErrorText, createCharge, parseChargeBody } from '@/features/charge/charge-client'
+import {
+  ChargeError,
+  chargeErrorText,
+  chargeToken,
+  createCharge,
+  parseChargeBody,
+} from '@/features/charge/charge-client'
 import { qrMatrix, qrPath } from '@/features/charge/qr'
 
 const body = {
@@ -122,5 +128,15 @@ describe('qr', () => {
   it('draws one path of unit squares', () => {
     const d = qrPath({ size: 3, dark: (r, c) => r === 1 && c > 0 })
     expect(d).toBe('M1 1h2v1h-2z')
+  })
+})
+
+describe('chargeToken', () => {
+  it('takes the token from a charge link', () => {
+    expect(chargeToken('solana:https://quits-till.vercel.app/pay/Al-qCEL_Ax47aSR_ZHsLX')).toBe('Al-qCEL_Ax47aSR_ZHsLX')
+  })
+  it('refuses a link without one', () => {
+    expect(chargeToken('solana:https://quits-till.vercel.app/')).toBeNull()
+    expect(chargeToken('solana:https://quits-till.vercel.app/pay/bad token')).toBeNull()
   })
 })
