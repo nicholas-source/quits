@@ -42,14 +42,14 @@ filmed. Nothing that leads to the video starts until the user has approved the s
 - [x] M3 Point the charge QR at quits-till.vercel.app (Solflare flags quits-flax.vercel.app as a scam site, E-010); done when Solflare opens a charge from the QR without a warning: QR decoded on the phone reads quits-till (7fb4011); Solflare blocks it too, so the limit is recorded (D-021) and the slip says "Scan with Quits to pay"
 - [x] M3 Phantom pays: get past its dropped signing request and its domain block; done when Phantom pays a real charge, or the limit is recorded in DECISIONS and the README: limit recorded in D-018 (README line pending, written last)
 - [x] M3 UI pass, first: the D-014 deferred items, every state captured on the emulator at 360 and 412 dp, then a gallery of every screen for the user's review; done when the user approves it: gallery of both widths plus the real phone; two design reviews, fixes f380a96 and f04e2fe, re-captured 27/27 (E-012); approved on the user's delegation (D-022)
-- [ ] M3 cold judging: the `hackathon-judge` subagent scores the first screen and the flow against the best products in the category; findings fixed before the video. Judged 2026-12-11, verdict "maybe". Done: proof one click away (landing page with both mainnet sales, limits, preview image; APK release v0.1.0), market check reads "Price vs Coingecko" (1738e3a). Open: a confirmed non-SOL sale at ₦7,500 and a filmed Coingecko refusal of a thin token (burner session, needs the user's spend approval); the README answers "does my customer need the app?"
+- [ ] M3 cold judging: the `hackathon-judge` subagent scores the first screen and the flow against the best products in the category; findings fixed before the video. Judged 2026-12-11, verdict "maybe". Done: proof one click away (landing page with both mainnet sales, limits, preview image; APK release v0.1.0), market check reads "Price vs Coingecko" (1738e3a). Done 2026-12-11: the ₦7,500 WIF sale and the JOBCOIN refusal, filmed (E-013). Open: the README answers "does my customer need the app?"
 - [ ] M4 video direction, only after UI approval: a video-director subagent writes the shot list and script (docs/VIDEO.md), a motion-expert subagent sets the motion and timing, and the judge subagent reviews the cut; done when the cut passes the judge and the user
-- [ ] M4 filmed sale paid in a token other than SOL (closes C-1's gap), with the burner funded for it
+- [x] M4 filmed sale paid in a token other than SOL (closes C-1's gap), with the burner funded for it: ₦7,500 paid in WIF, confirmed (tx 34KoQV…sVd7), and JOBCOIN refused for thin volume, both filmed on the phone (E-013). Funded from the user's own Solflare account, not the CI burner
 
 ### Ops (people and accounts, owner: user)
 - [x] Claim the Coingecko Analyst key; set in Vercel production (`/api/health` reports plan pro, 2026-12-09)
 - [x] ElevenLabs API key in `.env.local` (set by the user; confirmed present 2026-12-09)
-- [ ] Fund the demo burner with ~$15 of SOL around 2026-12-12 (swept back after the video)
+- [x] Fund the demo burner with ~$15 of SOL around 2026-12-12 (swept back after the video): the user funded their own Solflare customer account (4eTo…) on 2026-12-11; leftovers to be swept after submission
 - [ ] Upload the final mp4 (YouTube unlisted) and submit the form on 2026-12-14
 
 ## Cut list

@@ -1,9 +1,9 @@
 # State
-_Last verified: 2026-12-11 09:40 UTC_
+_Last verified: 2026-12-11 13:10 UTC_
 
 **Thesis:** Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen.
 **Milestone:** M1 · Walking skeleton (due 2026-12-11 14:44 UTC): every M1 item ticked; M3 under way. **Deadline:** 2026-12-15T23:59:59Z (time left: the clock line)
-**Next action:** the burner session (user funds ~$15, approves each spend): a ₦7,500 sale paid in WIF or BONK on mainnet, and a thin token refused live with its reason, both filmed. These are the cold judge's top two findings (PLAN, M3 cold judging). Then the video (M4).
+**Next action:** M4 video: cut the phone footage of 2026-12-11 (video/captures/, gitignored) into the 2:48 script in docs/VIDEO.md with an ElevenLabs voice (Matilda), in Remotion; the motion and judge passes follow. Then the README.
 **Blocked on:** nothing. The phone dev loop works (CONTEXT, traps of 2026-12-10).
 
 ## Works (verified this session)
@@ -19,6 +19,7 @@ _Last verified: 2026-12-11 09:40 UTC_
 | E2E on push 27/27 (connect, errors, till, charge QR the server accepts, checkout refusal, expiry, scanner, Sales, decline, signed-not-sent, unseen send) | run 48735774174 | — |
 | UI pass: every screen at 360 and 412 dp, night and day, reviewed twice and fixed; amounts on screen agree with the exact figures | CI runs 48735773885, 48735774174 (27/27) | E-012, D-022 |
 | Landing page shows both mainnet sales, the limits and a preview image; Android test build published | live page, release v0.1.0, sales re-read over RPC | C-4 to C-8 |
+| A ₦7,500 sale paid in WIF on mainnet, exact USDC to the shop; JOBCOIN refused for thin volume; both filmed | tx 34KoQV…sVd7, phone recording | E-013 |
 | Server: RPC calls time out at 8 s (tested) | `server/test/chain-timeout.test.ts` | d9596ae |
 
 ## Deployed
@@ -38,7 +39,7 @@ _Last verified: 2026-12-11 09:40 UTC_
 - Scanner reading a real QR through the camera (the e2e checks permission, torch and close only)
 
 ## Claims not yet verified
-- C-1 is confirmed on chain for SOL only; WIF, BONK, JUP and USDC are simulated (E-001, E-003). C-2 verified (E-006).
+- C-1 is confirmed on chain for SOL and WIF (E-013); BONK, JUP and USDC are simulated (E-001, E-003). C-2 verified (E-006).
 
 ## Open questions
 - README: written last, when the build is complete (user, 2026-12-09). It must state the limits above.
