@@ -1,0 +1,18 @@
+{
+  "voice": "XrExE9yKIg1WjnnlVkGX",
+  "model": "eleven_multilingual_v2",
+  "lines": [
+    { "id": "b01", "text": "A shop prices everything in naira. Its customer holds crypto, not dollars. This is Quits, a till for Android." },
+    { "id": "b02", "text": "Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen. Coingecko's rate turns seven thousand five hundred naira into an exact USDC amount, held for two minutes." },
+    { "id": "b03", "text": "The customer opens the charge in Quits. It reads their wallet and checks each token they hold against the Coingecko market." },
+    { "id": "b04", "text": "Not every token gets through. On a smaller sale, this customer offers jobcoin. They hold enough of it... Quits still says no. Coingecko shows about forty-three thousand dollars traded in the last day. Quits wants a hundred thousand before a token can pay. Nothing was signed. Nothing left the wallet." },
+    { "id": "b05", "text": "Back to the seven thousand five hundred naira sale. WIF passes. Jupiter's route is within a fraction of a percent of the Coingecko price. The shop's amount is fixed. Only the WIF can move, and the slip shows the most it can be." },
+    { "id": "b06", "text": "One tap opens the wallet. Solflare asks for one signature. That one transaction swaps the WIF and pays the shop." },
+    { "id": "b07", "text": "Quits waits for Solana to confirm, then reads the shop's USDC back from the chain. Only then does it say paid in full." },
+    { "id": "b08", "text": "The shop's sales list is read from the chain too. Seven thousand five hundred naira, and five point four seven four nine four three USDC." },
+    { "id": "b09", "text": "If the price runs out, or the wallet doesn't send, the slip says so. A sale never shows as paid until it is." },
+    { "id": "b10", "text": "How it's built. Coingecko gives the naira rate, each token's price, and its trading volume. Jupiter's ExactOut swap fixes what the shop receives. The wallet connects over Solana Mobile Wallet Adapter. The API keys stay on the server, not in the app." },
+    { "id": "b11", "text": "Next: more currencies than naira. Coingecko already prices the rand, the rupee and the peso." },
+    { "id": "b12", "text": "On Solana, the memo says fair, and the shop got exactly what it asked for. Whatever token your customer pays with, the shop gets the full price in USDC, or the sale doesn't happen." }
+  ]
+}

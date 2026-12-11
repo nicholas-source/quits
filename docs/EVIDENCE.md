@@ -15,6 +15,7 @@ from before then show the old IDs: `docs/evidence/sha-map.txt` maps them.
 | C-7 | The code has not been audited. | landing page, "Limits today" | no audit was commissioned | verified | 2026-12-11 |
 | C-8 | Quits is in development. An Android test build is on GitHub; it is not on any app store. | landing page, "About this address"; release v0.1.0 notes | https://github.com/nicholas-source/quits/releases/tag/v0.1.0 (APK from CI run 48746822040 on 1738e3a, 27/27 e2e; scanned 2026-12-11: no API key, RPC key or secret in the bundle) | verified | 2026-12-11 |
 | C-9 | A token with too little trading volume is refused before anything is signed: "Quits won't take jobcoin for this sale: 24 h volume $42,750 is under $100,000." | landing page, "Proof on Solana mainnet"; video beat 5 | E-013 (jobcoin-refused.png and the screen recording; the rule is `MIN_VOLUME_USD = 100_000` in server/lib/fairness.ts) | verified (the figure is Coingecko's at 12:30 UTC, 2026-12-11) | 2026-12-11 |
+| C-10 | The price holds for two minutes. | video beat 2 (narration and caption) | the charge's `expiresAt` is 120 s after `issuedAt` (live `/api/charge` answer 2026-12-11: issued 12:26:40, expires 12:28:40); the till's slip shows 1:52 counting down in E-013 | verified | 2026-12-11 |
 
 ## Proofs
 | # | Date | Claim | Proof | Commit |

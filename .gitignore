@@ -24,3 +24,5 @@ out/
 video/out/
 video/public/captures/
 *.log
+video/captures/
+video/public/voice/
